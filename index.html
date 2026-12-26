@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Padel sun</title>
+<meta name="description" content="Padel sun shows which end of a padel court looks into the sun, for each time of the day.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* Layout idea: one sky dial with the court in the centre is the hero; all other parts stay quiet around it. */
+:root{--bg:#e9eff5;--surface:#fff;--ink:#13243b;--muted:#56667c;--line:#cdd8e4;--court:#1f6fc2;--sun:#f2a200;--accent:#0b4f9e;--ok:#1f8f63;--slight:#c2b21a;--warn:#e08a00;--bad:#d4421e;--night:#aebbcb;--display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;--body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0c1524;--surface:#152238;--ink:#e8eef7;--muted:#96a6bb;--line:#2b3c57;--court:#2b7fd6;--sun:#ffc23d;--accent:#8cc0ff;--ok:#3fbf8a;--slight:#d9cb4a;--warn:#f0a630;--bad:#ff6b45;--night:#26354f}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0c1524;--surface:#152238;--ink:#e8eef7;--muted:#96a6bb;--line:#2b3c57;--court:#2b7fd6;--sun:#ffc23d;--accent:#8cc0ff;--ok:#3fbf8a;--slight:#d9cb4a;--warn:#f0a630;--bad:#ff6b45;--night:#26354f}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--body);-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+h1,h2{font-family:var(--display);margin:0;text-wrap:balance}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;font-weight:600}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+select,input[type=text],input[type=date],input[type=number]{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;min-width:0}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.app{max-width:1060px;margin:0 auto;padding:20px 16px 32px;display:flex;flex-direction:column;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.muted{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+.brand h1{font-size:44px;line-height:.95;font-weight:700;letter-spacing:.01em;text-transform:uppercase}
+.brand h1 span{color:var(--sun)}
+.brand p{margin:4px 0 0;color:var(--muted)}
+.courtbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.courtbar label{font-weight:600}
+.courtbar select{max-width:min(60vw,280px)}
+.note{margin:0;padding:8px 12px;border-left:4px solid var(--sun);background:var(--surface);border-radius:0 8px 8px 0;font-size:14px}
+</style>
+<header class="top">
+  <div class="brand">
+    <h1>Padel <span>sun</span></h1>
+    <p>Find the end of the court that looks into the sun.</p>
+  </div>
+  <div class="courtbar">
+    <label for="court">Court</label>
+    <select id="court"></select>
+    <button type="button" id="btn-edit">Edit</button>
+    <button type="button" id="btn-add" class="primary">Add court</button>
+  </div>
+</header>
+<p class="note" id="example-note" hidden>This is an example court. Select <strong>Add court</strong> to find your court on the satellite map.</p>
+
+<style>
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:880px){.grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}}
+.panel{display:flex;flex-direction:column;gap:16px;min-width:0}
+@media (min-width:880px){.dialcard{position:sticky;top:16px}}
+.dialcard{padding:8px 8px 12px}
+#dial{display:block;width:100%;height:auto;max-height:76vh}
+.dialcard figcaption{font-size:13px;color:var(--muted);text-align:center;padding:0 8px}
+figure{margin:0}
+#dial text{font-family:var(--body);fill:var(--muted)}
+#dial .cardinal{font-family:var(--display);font-weight:700;font-size:20px;fill:var(--ink)}
+#dial .horizon{fill:none;stroke:var(--ink);stroke-width:1.5}
+#dial .altring{fill:none;stroke:var(--line);stroke-width:1}
+#dial .tick{stroke:var(--line);stroke-width:1}
+#dial .turf{fill:var(--court)}
+#dial .wall{fill:none;stroke:var(--ink);stroke-width:2}
+#dial .cl{stroke:#fff;stroke-width:1.2;fill:none}
+#dial .net{stroke:#fff;stroke-width:2.4;stroke-dasharray:2 2}
+#dial .player{fill:#fff;stroke:var(--ink);stroke-width:1}
+#dial .half{opacity:0}
+#dial .half[data-level="1"]{fill:var(--slight);opacity:.45}
+#dial .half[data-level="2"]{fill:var(--warn);opacity:.6}
+#dial .half[data-level="3"]{fill:var(--bad);opacity:.72}
+#dial .endlabel{font-family:var(--display);font-weight:600;font-size:14px;fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:4px}
+#dial .path{fill:none;stroke:var(--sun);stroke-width:2;stroke-linecap:round}
+#dial .hourdot{fill:var(--sun)}
+#dial .hour{font-size:10px;font-variant-numeric:tabular-nums;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
+#dial .beam{stroke:var(--sun);stroke-width:2.5;stroke-dasharray:5 5;stroke-linecap:round}
+#dial .sun{fill:var(--sun);stroke:var(--ink);stroke-width:1.5}
+#dial .ray{stroke:var(--sun);stroke-width:2.5;stroke-linecap:round}
+#dial .down{font-family:var(--display);font-size:16px;font-weight:600;fill:var(--muted)}
+</style>
+<main class="grid">
+<figure class="card dialcard">
+  <svg id="dial" viewBox="-212 -212 424 424" role="img" aria-labelledby="dial-title">
+    <title id="dial-title">Top view of the court with the position of the sun</title>
+    <circle class="altring" r="60"></circle>
+    <circle class="altring" r="120"></circle>
+    <circle class="horizon" r="180"></circle>
+    <g id="g-ticks"></g>
+    <text class="cardinal" x="0" y="-189" text-anchor="middle">N</text>
+    <text class="cardinal" x="197" y="7" text-anchor="middle">E</text>
+    <text class="cardinal" x="0" y="205" text-anchor="middle">S</text>
+    <text class="cardinal" x="-197" y="7" text-anchor="middle">W</text>
+    <text x="4" y="-123" font-size="9">30°</text>
+    <g id="g-court">
+      <rect class="turf" x="-30" y="-60" width="60" height="120"></rect>
+      <rect class="half" id="half-a" x="-30" y="-60" width="60" height="60"></rect>
+      <rect class="half" id="half-b" x="-30" y="0" width="60" height="60"></rect>
+      <rect class="cl" x="-30" y="-60" width="60" height="120"></rect>
+      <path class="cl" d="M-30-41.7H30M-30 41.7H30M0-41.7V41.7"></path>
+      <path class="net" d="M-32 0H32"></path>
+      <rect class="wall" x="-32" y="-62" width="64" height="124" rx="2"></rect>
+      <circle class="player" cx="-14" cy="-48" r="3.6"></circle><circle class="player" cx="14" cy="-48" r="3.6"></circle>
+      <circle class="player" cx="-14" cy="48" r="3.6"></circle><circle class="player" cx="14" cy="48" r="3.6"></circle>
+    </g>
+    <g id="g-path"></g>
+    <g id="g-sun"></g>
+    <g id="g-labels"></g>
+  </svg>
+  <figcaption>North is up. The outer ring is the horizon. The centre is directly above the court. The yellow line is the path of the sun on this day.</figcaption>
+</figure>
+
+<div class="panel">
+
+<style>
+.editor h2{font-size:26px;font-weight:600;margin-bottom:10px}
+.editor form{display:flex;flex-direction:column;gap:14px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label,.field .lab{font-weight:600;font-size:14px}
+.field .hint{font-size:13px;color:var(--muted)}
+.field .status{font-size:13px}
+.field .status.err{color:var(--bad);font-weight:600}
+.searchrow{display:flex;gap:8px}
+.searchrow input{flex:1}
+.results{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.results button{width:100%;text-align:left;font-weight:400;font-size:14px;padding:6px 10px}
+.maphold{position:relative}
+#map{height:min(58vh,380px);border-radius:10px;border:1px solid var(--line);z-index:0;background:var(--night)}
+#map-note{position:absolute;left:8px;right:8px;bottom:26px;z-index:500;background:var(--surface);border-left:4px solid var(--bad);border-radius:0 8px 8px 0;padding:8px 10px;font-size:13px}
+.alignnum{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.alignnum input{width:84px}
+.formbtns{display:flex;flex-wrap:wrap;gap:8px}
+.formbtns .spacer{flex:1}
+button.danger{color:var(--bad)}
+a{color:var(--accent)}
+#f-code{width:100%;font-size:13px}
+</style>
+<section class="card editor" id="editor" hidden>
+  <h2 id="editor-title">Add court</h2>
+  <form id="court-form" autocomplete="off">
+    <div class="field">
+      <label for="f-name">Name</label>
+      <input type="text" id="f-name" maxlength="60" placeholder="Club name, court 3">
+    </div>
+    <div class="field">
+      <label for="f-place">Find the court</label>
+      <div class="searchrow">
+        <input type="text" id="f-place" placeholder="Club, address, city or coordinates">
+        <button type="button" id="f-search">Search</button>
+      </div>
+      <span class="status" id="f-place-status"></span>
+      <ul class="results" id="f-results" hidden></ul>
+    </div>
+    <div class="field">
+      <label for="f-bearing">Position and alignment</label>
+      <div class="maphold">
+        <div id="map"></div>
+        <div id="map-note" hidden></div>
+      </div>
+      <span class="hint">Move the map until the yellow outline is on the court. Zoom in. Then turn the outline with the slider.</span>
+      <input type="range" id="f-bearing" min="0" max="179" step="1" value="0">
+      <div class="alignnum">
+        <input type="number" id="f-bearing-num" min="0" max="179" step="1" value="0" aria-label="Alignment in degrees">
+        <span class="muted">degrees from north</span>
+      </div>
+    </div>
+    <div class="field">
+      <label for="f-tz">Time zone of the court</label>
+      <select id="f-tz"></select>
+    </div>
+    <div class="field" id="f-code-wrap" hidden>
+      <label for="f-code">Link for friends</label>
+      <input type="text" id="f-code" readonly>
+      <span class="hint">A friend opens this link. The court then shows in the court list of the friend.</span>
+    </div>
+    <div class="formbtns">
+      <button type="submit" class="primary">Save court</button>
+      <button type="button" id="f-cancel">Cancel</button>
+      <button type="button" id="f-copy" hidden>Copy link</button>
+      <span class="spacer"></span>
+      <button type="button" id="f-delete" class="danger" hidden>Delete</button>
+    </div>
+  </form>
+</section>
+
+<style>
+.readout{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline}
+#r-time{font:700 76px/0.9 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.readout .meta{display:flex;flex-direction:column;gap:2px;min-width:0}
+#r-date{font-weight:600}
+.ends{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:14px}
+.end{border:1px solid var(--line);border-left:8px solid var(--night);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.end[data-level="0"]{border-left-color:var(--ok)}
+.end[data-level="1"]{border-left-color:var(--slight)}
+.end[data-level="2"]{border-left-color:var(--warn)}
+.end[data-level="3"]{border-left-color:var(--bad)}
+.end .verdict{font:600 24px/1.1 var(--display)}
+.end .name{font-weight:600;font-size:14px}
+.end .detail{font-size:13px;color:var(--muted)}
+</style>
+<section class="card">
+  <div class="readout">
+    <div id="r-time">--:--</div>
+    <div class="meta">
+      <span id="r-date"></span>
+      <span id="r-sun" class="muted"></span>
+    </div>
+  </div>
+  <div class="ends">
+    <div class="end" id="end-a"><span class="verdict"></span><span class="name"></span><span class="detail"></span></div>
+    <div class="end" id="end-b"><span class="verdict"></span><span class="name"></span><span class="detail"></span></div>
+  </div>
+</section>
+
+<style>
+.timecard{display:flex;flex-direction:column;gap:10px}
+.timecard h2,.summary h2{font-size:22px;font-weight:600}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:0;padding:0;border:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--sun);border:3px solid var(--surface);box-shadow:0 0 0 1.5px var(--ink);margin-top:-9px}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--sun);border:3px solid var(--surface);box-shadow:0 0 0 1.5px var(--ink)}
+.track{position:relative;margin:0 12px;display:flex;flex-direction:column;gap:4px}
+.strip-label{font-size:12px;color:var(--muted);margin-top:2px}
+.strip{display:block;width:100%;height:14px;border-radius:3px;shape-rendering:crispEdges}
+.strip .n{fill:var(--night)}.strip .l0{fill:var(--ok)}.strip .l1{fill:var(--slight)}.strip .l2{fill:var(--warn)}.strip .l3{fill:var(--bad)}
+#playhead{position:absolute;top:0;bottom:18px;width:2px;margin-left:-1px;background:var(--ink);pointer-events:none}
+.axis{position:relative;height:16px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.axis span{position:absolute;transform:translateX(-50%)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.timebtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.timebtns .datefield{display:flex;gap:8px;align-items:center;margin-left:auto}
+.timebtns label{font-weight:600;font-size:14px}
+</style>
+<section class="card timecard">
+  <h2><label for="time">Time</label></h2>
+  <input type="range" id="time" min="300" max="1380" step="5" value="720" aria-describedby="r-time">
+  <div class="track">
+    <span class="strip-label" id="strip-a-label"></span>
+    <svg class="strip" id="strip-a" viewBox="0 0 216 1" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <span class="strip-label" id="strip-b-label"></span>
+    <svg class="strip" id="strip-b" viewBox="0 0 216 1" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="axis" id="axis"></div>
+    <div id="playhead"></div>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--ok)"></i>No glare</span>
+    <span><i style="background:var(--slight)"></i>Slight</span>
+    <span><i style="background:var(--warn)"></i>Some</span>
+    <span><i style="background:var(--bad)"></i>Strong</span>
+    <span><i style="background:var(--night)"></i>Sun is down</span>
+  </div>
+  <div class="timebtns">
+    <button type="button" id="t-minus">−15 min</button>
+    <button type="button" id="t-plus">+15 min</button>
+    <button type="button" id="t-now">Now</button>
+    <span class="datefield"><label for="date">Date</label><input type="date" id="date"></span>
+  </div>
+</section>
+
+<style>
+.summary dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:8px 0 0}
+.summary dt{font-weight:600}
+.summary dd{margin:0;font-variant-numeric:tabular-nums}
+.foot{font-size:13px;color:var(--muted);margin:0;max-width:70ch}
+</style>
+<section class="card summary">
+  <h2>This day</h2>
+  <dl>
+    <dt>Least glare</dt><dd id="s-best"></dd>
+    <dt>Most glare</dt><dd id="s-worst"></dd>
+    <dt>Sunrise, sunset</dt><dd id="s-rise"></dd>
+  </dl>
+</section>
+
+</div>
+</main>
+
+<p class="foot">The rating assumes a clear sky. It uses the direction in which players look across the net and the height of the sun. Roofs, trees and buildings are not part of the calculation.</p>
+
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/tz-lookup@6.1.25/tz.js"></script>
+<script>
+"use strict";
+/* ---------- settings: change these two lines only ---------- */
+const ESRI_KEY="PASTE_ESRI_KEY_HERE";   /* API key from location.arcgis.com, privilege: Basemaps */
+const SEARCH_ENABLED=true;              /* false stops all requests to the OpenStreetMap search (Nominatim) */
+
+const CITIES=[["Berlin","Germany",52.52,13.405,"Europe/Berlin"],["Hamburg","Germany",53.55,9.99,"Europe/Berlin"],["Munich","Germany",48.137,11.575,"Europe/Berlin"],["Cologne","Germany",50.938,6.96,"Europe/Berlin"],["Frankfurt","Germany",50.11,8.68,"Europe/Berlin"],["Düsseldorf","Germany",51.227,6.773,"Europe/Berlin"],["Stuttgart","Germany",48.775,9.18,"Europe/Berlin"],
+["Madrid","Spain",40.417,-3.703,"Europe/Madrid"],["Barcelona","Spain",41.385,2.173,"Europe/Madrid"],["Valencia","Spain",39.47,-0.376,"Europe/Madrid"],["Seville","Spain",37.389,-5.984,"Europe/Madrid"],["Málaga","Spain",36.72,-4.42,"Europe/Madrid"],["Marbella","Spain",36.51,-4.885,"Europe/Madrid"],["Palma","Spain",39.57,2.65,"Europe/Madrid"],["Bilbao","Spain",43.263,-2.935,"Europe/Madrid"],["Alicante","Spain",38.345,-0.481,"Europe/Madrid"],["Zaragoza","Spain",41.65,-0.887,"Europe/Madrid"],["Las Palmas","Spain",28.124,-15.43,"Atlantic/Canary"],["Santa Cruz de Tenerife","Spain",28.47,-16.25,"Atlantic/Canary"],
+["Paris","France",48.857,2.352,"Europe/Paris"],["Lyon","France",45.764,4.836,"Europe/Paris"],["Marseille","France",43.296,5.37,"Europe/Paris"],["Toulouse","France",43.605,1.444,"Europe/Paris"],["Nice","France",43.71,7.262,"Europe/Paris"],["Bordeaux","France",44.838,-0.579,"Europe/Paris"],
+["Rome","Italy",41.903,12.496,"Europe/Rome"],["Milan","Italy",45.464,9.19,"Europe/Rome"],["Turin","Italy",45.07,7.687,"Europe/Rome"],["Naples","Italy",40.852,14.268,"Europe/Rome"],["Bologna","Italy",44.494,11.343,"Europe/Rome"],
+["Lisbon","Portugal",38.722,-9.139,"Europe/Lisbon"],["Porto","Portugal",41.15,-8.61,"Europe/Lisbon"],
+["London","United Kingdom",51.507,-0.128,"Europe/London"],["Manchester","United Kingdom",53.48,-2.243,"Europe/London"],["Dublin","Ireland",53.35,-6.26,"Europe/Dublin"],
+["Amsterdam","Netherlands",52.37,4.895,"Europe/Amsterdam"],["Rotterdam","Netherlands",51.924,4.478,"Europe/Amsterdam"],["Brussels","Belgium",50.85,4.352,"Europe/Brussels"],["Antwerp","Belgium",51.22,4.4,"Europe/Brussels"],
+["Zurich","Switzerland",47.377,8.54,"Europe/Zurich"],["Geneva","Switzerland",46.204,6.143,"Europe/Zurich"],["Vienna","Austria",48.208,16.373,"Europe/Vienna"],
+["Stockholm","Sweden",59.329,18.069,"Europe/Stockholm"],["Gothenburg","Sweden",57.709,11.975,"Europe/Stockholm"],["Malmö","Sweden",55.605,13.0,"Europe/Stockholm"],["Copenhagen","Denmark",55.676,12.568,"Europe/Copenhagen"],["Oslo","Norway",59.914,10.752,"Europe/Oslo"],["Helsinki","Finland",60.17,24.94,"Europe/Helsinki"],
+["Warsaw","Poland",52.23,21.01,"Europe/Warsaw"],["Prague","Czechia",50.075,14.437,"Europe/Prague"],["Athens","Greece",37.984,23.728,"Europe/Athens"],["Istanbul","Türkiye",41.008,28.978,"Europe/Istanbul"],
+["Dubai","United Arab Emirates",25.205,55.271,"Asia/Dubai"],["Abu Dhabi","United Arab Emirates",24.453,54.377,"Asia/Dubai"],["Doha","Qatar",25.286,51.533,"Asia/Qatar"],["Riyadh","Saudi Arabia",24.713,46.675,"Asia/Riyadh"],["Cairo","Egypt",30.044,31.236,"Africa/Cairo"],
+["Cape Town","South Africa",-33.925,18.424,"Africa/Johannesburg"],["Johannesburg","South Africa",-26.204,28.047,"Africa/Johannesburg"],
+["New York","United States",40.713,-74.006,"America/New_York"],["Miami","United States",25.762,-80.192,"America/New_York"],["Chicago","United States",41.878,-87.63,"America/Chicago"],["Dallas","United States",32.777,-96.797,"America/Chicago"],["Austin","United States",30.267,-97.743,"America/Chicago"],["Houston","United States",29.76,-95.37,"America/Chicago"],["Los Angeles","United States",34.052,-118.244,"America/Los_Angeles"],["San Diego","United States",32.716,-117.161,"America/Los_Angeles"],
+["Mexico City","Mexico",19.433,-99.133,"America/Mexico_City"],["Buenos Aires","Argentina",-34.604,-58.382,"America/Argentina/Buenos_Aires"],["São Paulo","Brazil",-23.551,-46.633,"America/Sao_Paulo"],["Santiago","Chile",-33.449,-70.669,"America/Santiago"],["Sydney","Australia",-33.869,151.209,"Australia/Sydney"]];
+
+const $=id=>document.getElementById(id);
+const RAD=Math.PI/180, LS_KEY="padel-sun-v1", T0=300, T1=1380;
+const LEVELS=["No glare","Slight glare","Some glare","Strong glare"];
+const C8=["north","north-east","east","south-east","south","south-west","west","north-west"];
+const C8S=["N","NE","E","SE","S","SW","W","NW"];
+const C16=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const pad=n=>String(n).padStart(2,"0");
+const hhmm=m=>{m=Math.round(m);return pad(Math.floor(m/60)%24)+":"+pad(m%60)};
+const norm=a=>((a%360)+360)%360;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let browserTz="UTC";try{browserTz=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"}catch(e){}
+
+/* ---------- sun position ---------- */
+function sunPos(ms,lat,lon){
+  const d=ms/864e5-0.5+2440588-2451545;
+  const M=RAD*(357.5291+0.98560028*d);
+  const C=RAD*(1.9148*Math.sin(M)+0.02*Math.sin(2*M)+0.0003*Math.sin(3*M));
+  const L=M+C+RAD*102.9372+Math.PI, e=RAD*23.4397;
+  const dec=Math.asin(Math.sin(L)*Math.sin(e));
+  const ra=Math.atan2(Math.sin(L)*Math.cos(e),Math.cos(L));
+  const H=RAD*(280.16+360.9856235*d)+lon*RAD-ra, phi=lat*RAD;
+  const alt=Math.asin(Math.sin(phi)*Math.sin(dec)+Math.cos(phi)*Math.cos(dec)*Math.cos(H));
+  const az=Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(phi)-Math.tan(dec)*Math.cos(phi))+Math.PI;
+  return {alt:alt/RAD,az:norm(az/RAD)};
+}
+
+/* ---------- time zones ---------- */
+const fmtCache={};
+function tzParts(tz,ms){
+  let f=fmtCache[tz];
+  if(!f){
+    try{f=new Intl.DateTimeFormat("en-CA",{timeZone:tz,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"})}
+    catch(e){f=new Intl.DateTimeFormat("en-CA",{timeZone:"UTC",hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"})}
+    fmtCache[tz]=f;
+  }
+  const o={};for(const p of f.formatToParts(ms))if(p.type!=="literal")o[p.type]=+p.value;
+  return o;
+}
+function tzOffset(tz,ms){const p=tzParts(tz,ms);return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second)-Math.floor(ms/1000)*1000}
+function toUtc(dateStr,min,tz){
+  const [y,m,d]=dateStr.split("-").map(Number), naive=Date.UTC(y,m-1,d,0,min);
+  const first=naive-tzOffset(tz,naive);
+  return naive-tzOffset(tz,first);
+}
+function nowIn(tz){const p=tzParts(tz,Date.now());return {date:p.year+"-"+pad(p.month)+"-"+pad(p.day),min:p.hour*60+p.minute}}
+function niceDate(dateStr){
+  const [y,m,d]=dateStr.split("-").map(Number);
+  try{return new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",weekday:"short",day:"numeric",month:"long",year:"numeric"}).format(Date.UTC(y,m-1,d))}catch(e){return dateStr}
+}
+
+/* ---------- glare model ---------- */
+function glare(alt,az,facing){
+  if(alt<=0)return 0;
+  const d=Math.abs(norm(az-facing+180)-180);
+  const h=d<=15?1:d>=75?0:(75-d)/60;
+  const a=alt<2?alt/2:alt<=25?1:alt<=45?1-(alt-25)/40:alt<=65?0.5-(alt-45)*0.015:0.2;
+  return h*a;
+}
+const levelOf=s=>s>=0.6?3:s>=0.3?2:s>=0.1?1:0;
+function endsOf(c){
+  const b=norm(c.bearing)%180, ia=Math.round(b/45)%8, ib=(ia+4)%8;
+  return [{bearing:b,facing:b+180,idx:ia},{bearing:b+180,facing:b,idx:ib}];
+}
+
+/* ---------- day data, one sample each 5 minutes ---------- */
+let dayCache={key:""};
+function dayOf(c,dateStr){
+  const key=[c.lat,c.lon,c.tz,dateStr].join("|");
+  if(dayCache.key===key)return dayCache;
+  const base=toUtc(dateStr,0,c.tz), s=[];
+  for(let m=0;m<=1440;m+=5){const p=sunPos(toUtc(dateStr,m,c.tz),c.lat,c.lon);s.push({m,alt:p.alt,az:p.az})}
+  let rise=null,set=null;
+  for(let i=1;i<s.length;i++){
+    const a=s[i-1].alt+0.833,b=s[i].alt+0.833;
+    if(a<0&&b>=0&&rise===null)rise=s[i-1].m+5*(-a)/(b-a);
+    if(a>=0&&b<0)set=s[i-1].m+5*a/(a-b);
+  }
+  dayCache={key,base,s,rise,set};
+  return dayCache;
+}
+
+/* ---------- state ---------- */
+let state=null;
+function exampleCourt(){
+  const c=CITIES.find(x=>x[4]===browserTz)||CITIES[7];
+  return {id:"example",name:"Example court, "+c[0],lat:c[2],lon:c[3],tz:c[4],bearing:20,example:true};
+}
+function loadSaved(){try{const s=JSON.parse(localStorage.getItem(LS_KEY));if(s&&Array.isArray(s.courts)&&s.courts.length)return s}catch(e){}return null}
+function save(){try{localStorage.setItem(LS_KEY,JSON.stringify({courts:state.courts,activeId:state.activeId}))}catch(e){}}
+const activeCourt=()=>state.courts.find(c=>c.id===state.activeId)||state.courts[0];
+function shownCourt(){
+  const f=state.form;
+  if(f&&isFinite(f.lat)&&isFinite(f.lon))return {name:f.name,lat:f.lat,lon:f.lon,tz:f.tz,bearing:f.bearing};
+  return activeCourt();
+}
+const clampMin=m=>Math.min(T1,Math.max(T0,Math.round(m/5)*5));
+
+/* ---------- render ---------- */
+function polar(az,alt,R){const r=(90-Math.max(alt,0))/90*R,a=az*RAD;return [r*Math.sin(a),-r*Math.cos(a)]}
+let stripKey="";
+function render(){
+  const c=shownCourt(), day=dayOf(c,state.date), ends=endsOf(c);
+  const cur=sunPos(toUtc(state.date,state.min,c.tz),c.lat,c.lon);
+  const up=cur.alt>0;
+  const sc=ends.map(e=>glare(cur.alt,cur.az,e.facing)), lv=sc.map(levelOf);
+
+  /* dial */
+  $("g-court").setAttribute("transform","rotate("+ends[0].bearing+")");
+  $("half-a").dataset.level=up?lv[0]:0; $("half-b").dataset.level=up?lv[1]:0;
+  let lab="";
+  ends.forEach(e=>{const a=e.bearing*RAD,x=84*Math.sin(a),y=-84*Math.cos(a);lab+='<text class="endlabel" text-anchor="middle" x="'+x.toFixed(1)+'" y="'+(y+5).toFixed(1)+'">'+C8S[e.idx]+" end</text>"});
+  $("g-labels").innerHTML=lab;
+  let pts="",hours="";
+  day.s.forEach(p=>{if(p.alt>0){const [x,y]=polar(p.az,p.alt,180);pts+=x.toFixed(1)+","+y.toFixed(1)+" "}});
+  for(let h=0;h<24;h++){
+    const p=day.s[h*12]; if(!p||p.alt<=1.5)continue;
+    const [x,y]=polar(p.az,p.alt,180), r=Math.hypot(x,y)||1, k=r-13>=76?(r-13)/r:r+13>=76?(r+13)/r:0;
+    hours+='<circle class="hourdot" r="2.6" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'"></circle>'+(k?'<text class="hour" text-anchor="middle" x="'+(x*k).toFixed(1)+'" y="'+(y*k+3.5).toFixed(1)+'">'+h+"</text>":"");
+  }
+  $("g-path").innerHTML=(pts?'<polyline class="path" points="'+pts+'"></polyline>':"")+hours;
+  let sun="";
+  if(up){
+    const [x,y]=polar(cur.az,cur.alt,180), a=cur.az*RAD, ex=180*Math.sin(a), ey=-180*Math.cos(a);
+    sun+='<line class="beam" x1="'+ex.toFixed(1)+'" y1="'+ey.toFixed(1)+'" x2="0" y2="0"></line>';
+    for(let i=0;i<8;i++){const t=i*45*RAD;sun+='<line class="ray" x1="'+(x+13*Math.cos(t)).toFixed(1)+'" y1="'+(y+13*Math.sin(t)).toFixed(1)+'" x2="'+(x+18*Math.cos(t)).toFixed(1)+'" y2="'+(y+18*Math.sin(t)).toFixed(1)+'"></line>'}
+    sun+='<circle class="sun" r="9.5" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'"></circle>';
+  }else sun='<text class="down" text-anchor="middle" x="0" y="150">Sun is down</text>';
+  $("g-sun").innerHTML=sun;
+
+  /* readout */
+  $("r-time").textContent=hhmm(state.min);
+  $("r-date").textContent=niceDate(state.date)+" · "+c.tz.replace(/_/g," ");
+  $("r-sun").textContent=up?"Sun direction "+Math.round(cur.az)+"° ("+C16[Math.round(cur.az/22.5)%16]+"), "+Math.round(cur.alt)+"° above the horizon":"The sun is below the horizon.";
+  ["end-a","end-b"].forEach((id,i)=>{
+    const el=$(id), e=ends[i], sgn=norm(cur.az-e.facing+180)-180, d=Math.abs(sgn);
+    el.dataset.level=up?lv[i]:"n";
+    el.children[0].textContent=up?LEVELS[lv[i]]:"Sun is down";
+    el.children[1].textContent=cap(C8[e.idx])+" end";
+    const look="Players look "+C8[(e.idx+4)%8]+". ";
+    el.children[2].textContent=look+(!up?"":d<=10?"The sun is directly in front.":d<90?"The sun is "+Math.round(d)+"° to the "+(sgn>0?"right":"left")+".":d<135?"The sun is to the "+(sgn>0?"right":"left")+" side.":"The sun is behind the players.");
+  });
+
+  /* slider, strips, summary */
+  $("time").value=state.min; $("date").value=state.date;
+  $("playhead").style.left=((state.min-T0)/(T1-T0)*100)+"%";
+  const sk=day.key+"|"+ends[0].bearing;
+  if(sk!==stripKey){stripKey=sk;renderDay(c,day,ends)}
+
+  /* header */
+  $("example-note").hidden=!(activeCourt().example&&!state.form);
+  $("btn-edit").hidden=!!activeCourt().example;
+}
+function renderDay(c,day,ends){
+  const rows=[[],[]], cells=[];
+  for(let m=T0;m<T1;m+=5){
+    const p=day.s[m/5], up=p.alt>0, s=ends.map(e=>glare(p.alt,p.az,e.facing));
+    cells.push({m,up,s,l:Math.max(levelOf(s[0]),levelOf(s[1]))});
+    s.forEach((v,i)=>{const k=up?"l"+levelOf(v):"n",row=rows[i],last=row[row.length-1];if(last&&last.k===k)last.w++;else row.push({k,x:(m-T0)/5,w:1})});
+  }
+  const strip=row=>row.map(r=>'<rect class="'+r.k+'" x="'+r.x+'" y="0" width="'+r.w+'" height="1"></rect>').join("");
+  $("strip-a").innerHTML=strip(rows[0]); $("strip-b").innerHTML=strip(rows[1]);
+  $("strip-a-label").textContent=cap(C8[ends[0].idx])+" end";
+  $("strip-b-label").textContent=cap(C8[ends[1].idx])+" end";
+  const lit=cells.filter(x=>x.up);
+  $("s-rise").textContent=(day.rise===null?"no sunrise":hhmm(day.rise))+" and "+(day.set===null?"no sunset":hhmm(day.set));
+  if(!lit.length){$("s-best").textContent="The sun is down from 05:00 to 23:00.";$("s-worst").textContent="None";return}
+  const lo=Math.min(...lit.map(x=>x.l)), hi=Math.max(...lit.map(x=>x.l));
+  const runs=L=>{const out=[];let r=null;cells.forEach(x=>{if(x.up&&x.l===L){if(r&&x.m===r.b)r.b=x.m+5;else{r={a:x.m,b:x.m+5,cells:[]};out.push(r)}r.cells.push(x)}else r=null});return out};
+  const top=(rs,n)=>rs.slice().sort((p,q)=>(q.b-q.a)-(p.b-p.a)).slice(0,n).sort((p,q)=>p.a-q.a);
+  const span=r=>hhmm(r.a)+" to "+hhmm(r.b);
+  $("s-best").textContent=top(runs(lo),2).map(span).join(" and ")+" ("+LEVELS[lo].toLowerCase()+")";
+  if(hi<2||hi===lo){$("s-worst").textContent=hi===lo?"The rating does not change in daylight.":"No period with more than slight glare.";return}
+  $("s-worst").textContent=top(runs(hi),2).map(r=>{
+    let a=0,b=0;r.cells.forEach(x=>{a=Math.max(a,x.s[0]);b=Math.max(b,x.s[1])});
+    return span(r)+" for the "+C8[ends[a>=b?0:1].idx]+" end";
+  }).join(" and ")+" ("+LEVELS[hi].toLowerCase()+")";
+}
+function renderCourtSelect(){
+  $("court").innerHTML=state.courts.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===state.activeId?" selected":"")+">"+esc(c.name)+"</option>").join("");
+}
+
+/* ---------- court form ---------- */
+function nearestTz(lat,lon){
+  let best=null,bd=1e9;
+  CITIES.forEach(c=>{const dx=(c[3]-lon)*Math.cos(lat*RAD),dy=c[2]-lat,d=Math.hypot(dx,dy)*111;if(d<bd){bd=d;best=c}});
+  return bd<400?best[4]:browserTz;
+}
+function tzFor(lat,lon){try{if(typeof tzlookup==="function")return tzlookup(lat,lon)}catch(e){}return nearestTz(lat,lon)}
+function parseCode(t){
+  const p=t.split("|"),lat=+p[2],lon=+p[3],b=+p[5];
+  if(p[0]==="PS1"&&p.length>=6&&Math.abs(lat)<=90&&Math.abs(lon)<=180&&isFinite(b))return {lat,lon,tz:p[4],bearing:norm(b)%180,name:p[1],label:"Court link"};
+  return null;
+}
+function parseLocal(t){
+  if(t.includes("#court="))t=decodeURIComponent(t.split("#court=")[1]);
+  if(t.startsWith("PS1|"))return parseCode(t)||{error:"This court link is not complete. Copy the full link again."};
+  const N="(-?\\d{1,3}(?:\\.\\d+)?)";
+  const m=t.match(new RegExp("!3d"+N+"!4d"+N))||t.match(new RegExp("@"+N+","+N))||t.match(new RegExp("[?&](?:q|ll|query|center|destination)="+N+"(?:,|%2C)"+N,"i"))||t.match(new RegExp("^\\(?\\s*"+N+"\\s*[,;\\s]\\s*"+N+"\\s*\\)?$"));
+  if(m){const lat=+m[1],lon=+m[2];if(Math.abs(lat)<=90&&Math.abs(lon)<=180)return {lat,lon,label:"Coordinates"};return {error:"These coordinates are out of range."}}
+  if(/goo\.gl|maps\.app/i.test(t))return {error:"A short link has no coordinates. Type the name or the address of the club."};
+  if(/^https?:/i.test(t))return {error:"This link has no coordinates. Type the name or the address of the club."};
+  return null;
+}
+function courtCode(f){return ["PS1",(f.name||"Court").replace(/\|/g," "),(+f.lat).toFixed(6),(+f.lon).toFixed(6),f.tz,Math.round(f.bearing)].join("|")}
+function courtLink(f){return location.origin+location.pathname+"#court="+encodeURIComponent(courtCode(f))}
+function fmtLL(lat,lon){return Math.abs(lat).toFixed(5)+"° "+(lat>=0?"N":"S")+", "+Math.abs(lon).toFixed(5)+"° "+(lon>=0?"E":"W")}
+function setStatus(text,err){const f=state.form;if(!f)return;f.status=text;f.err=!!err;const st=$("f-place-status");st.textContent=text;st.className="status"+(err?" err":"")}
+
+/* map */
+let map=null,outline=null,netLine=null;
+const hasKey=ESRI_KEY&&ESRI_KEY!=="PASTE_ESRI_KEY_HERE";
+function mapNote(text){const n=$("map-note");n.textContent=text;n.hidden=!text}
+function courtShape(lat,lon,b){
+  const a=b*RAD,ux=Math.sin(a),uy=Math.cos(a),px=Math.cos(a),py=-Math.sin(a);
+  const kLat=1/111320,kLon=1/(111320*Math.cos(lat*RAD));
+  const pt=(al,ac)=>[lat+(al*uy+ac*py)*kLat,lon+(al*ux+ac*px)*kLon];
+  return {poly:[pt(10,-5),pt(10,5),pt(-10,5),pt(-10,-5)],net:[pt(0,-5),pt(0,5)]};
+}
+function drawOutline(){
+  const f=state.form;if(!map||!f||!isFinite(f.lat))return;
+  const s=courtShape(f.lat,f.lon,f.bearing);outline.setLatLngs(s.poly);netLine.setLatLngs(s.net);
+}
+function initMap(){
+  if(map)return true;
+  if(typeof L==="undefined"){mapNote("The map library did not load. Check the internet connection. Then load the page again.");return false}
+  map=L.map("map",{minZoom:3,maxZoom:21,zoomSnap:0.5});
+  if(hasKey){
+    const tiles=L.tileLayer("https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token="+encodeURIComponent(ESRI_KEY),{maxNativeZoom:19,maxZoom:21,
+      attribution:'Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> | Esri, Maxar, Earthstar Geographics, GIS User Community | Search © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
+    let bad=0;tiles.on("tileerror",()=>{if(++bad===4)mapNote("The satellite image does not load. Check the map key and its referrer setting.")});
+    tiles.on("tileload",()=>{if(bad<4)mapNote("")});
+  }else mapNote("The map key is missing. Open index.html and replace PASTE_ESRI_KEY_HERE with your Esri key.");
+  outline=L.polygon([],{color:"#ffd23d",weight:2.5,fillColor:"#1f6fc2",fillOpacity:0.22,interactive:false}).addTo(map);
+  netLine=L.polyline([],{color:"#ffd23d",weight:2,dashArray:"4 5",interactive:false}).addTo(map);
+  map.on("move",()=>{const f=state.form;if(!f)return;const c=map.getCenter().wrap();f.lat=c.lat;f.lon=c.lng;drawOutline()});
+  map.on("moveend",()=>{const f=state.form;if(!f)return;if(!f.tzManual)f.tz=tzFor(f.lat,f.lon);syncForm(false);render()});
+  return true;
+}
+function goTo(lat,lon,zoom){
+  const f=state.form;f.lat=lat;f.lon=lon;
+  if(map)map.setView([lat,lon],zoom,{animate:false});
+  else{if(!f.tzManual)f.tz=tzFor(lat,lon);syncForm(false);render()}
+}
+
+/* search: one request for each press of the button, max. one request each second, results stay in a cache */
+const searchCache=new Map();let lastSearch=0,searching=false;
+function showResults(list){
+  const ul=$("f-results");ul.innerHTML="";ul.hidden=!list.length;
+  list.forEach(r=>{const li=document.createElement("li"),b=document.createElement("button");b.type="button";b.textContent=r.display_name;
+    b.addEventListener("click",()=>{state.form.tzManual=false;goTo(+r.lat,+r.lon,18);setStatus("Map moved. Put the outline on the court.");ul.hidden=true});li.appendChild(b);ul.appendChild(li)});
+}
+async function doSearch(){
+  const f=state.form,q=$("f-place").value.trim();if(!f||!q||searching)return;
+  f.place=q;showResults([]);
+  const loc=parseLocal(q);
+  if(loc){
+    if(loc.error){setStatus(loc.error,true);return}
+    if(loc.bearing!==undefined)f.bearing=loc.bearing;
+    f.tzManual=!!loc.tz; if(loc.tz)f.tz=loc.tz;
+    if(loc.name&&!f.name){f.name=loc.name;$("f-name").value=loc.name}
+    goTo(loc.lat,loc.lon,19);setStatus(loc.label+": "+fmtLL(loc.lat,loc.lon));syncForm(false);render();return;
+  }
+  if(!SEARCH_ENABLED){setStatus("The search is off. Paste the coordinates of the court.",true);return}
+  const key=q.toLowerCase();let res=searchCache.get(key);
+  if(!res){
+    searching=true;$("f-search").disabled=true;setStatus("Search in progress.");
+    try{
+      const wait=1100-(Date.now()-lastSearch);if(wait>0)await new Promise(r=>setTimeout(r,wait));
+      lastSearch=Date.now();
+      const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q="+encodeURIComponent(q),{headers:{Accept:"application/json"}});
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      res=await r.json();searchCache.set(key,res);
+    }catch(e){setStatus("The search did not work. Try again in one minute, or paste the coordinates.",true);return}
+    finally{searching=false;$("f-search").disabled=false}
+  }
+  if(!state.form)return;
+  if(!res.length){setStatus("No result. Try the address or the city.",true);return}
+  if(res.length===1){f.tzManual=false;goTo(+res[0].lat,+res[0].lon,18);setStatus("Map moved. Put the outline on the court.");return}
+  setStatus("Select a result.");showResults(res);
+}
+
+function openForm(mode){
+  const c=activeCourt();
+  state.form=mode==="edit"
+    ?{mode,id:c.id,name:c.name,place:"",lat:c.lat,lon:c.lon,tz:c.tz,tzManual:true,bearing:c.bearing,status:"",err:false,confirm:false}
+    :{mode,id:null,name:"",place:"",lat:c.lat,lon:c.lon,tz:c.tz,tzManual:false,bearing:c.bearing,status:"",err:false,confirm:false};
+  syncForm(true);showResults([]);
+  if(initMap()){map.invalidateSize();map.setView([c.lat,c.lon],mode==="edit"?19:15,{animate:false});drawOutline()}
+  render();
+  $(mode==="edit"?"f-name":"f-place").focus();
+}
+function closeForm(){state.form=null;syncForm(true);render()}
+function syncForm(all){
+  const f=state.form; $("editor").hidden=!f; if(!f)return;
+  $("editor-title").textContent=f.mode==="edit"?"Edit court":"Add court";
+  if(all){$("f-name").value=f.name;$("f-place").value=f.place;setStatus(f.status,f.err)}
+  if(![...$("f-tz").options].some(o=>o.value===f.tz))$("f-tz").add(new Option(f.tz,f.tz));
+  $("f-tz").value=f.tz;
+  $("f-bearing").value=f.bearing; $("f-bearing-num").value=f.bearing;
+  drawOutline();
+  const edit=f.mode==="edit";
+  $("f-code-wrap").hidden=!edit; if(edit)$("f-code").value=courtLink(f);
+  $("f-copy").hidden=!edit;
+  $("f-delete").hidden=!edit;
+  $("f-delete").textContent=f.confirm?"Confirm: delete this court":"Delete";
+}
+function setBearing(v){
+  v=Math.round(+v); if(!isFinite(v))return;
+  state.form.bearing=Math.min(179,Math.max(0,v)); syncForm(false); render();
+}
+function submitForm(ev){
+  ev.preventDefault();
+  const f=state.form; if(!f)return;
+  f.name=$("f-name").value.trim();
+  if(!(isFinite(f.lat)&&isFinite(f.lon))){setStatus("Find the court on the map first.",true);$("f-place").focus();return}
+  const data={name:f.name||"My court",lat:+f.lat.toFixed(6),lon:+f.lon.toFixed(6),tz:f.tz,bearing:f.bearing};
+  if(f.mode==="edit"){Object.assign(state.courts.find(c=>c.id===f.id),data)}
+  else{
+    const id="c"+Date.now().toString(36);
+    state.courts=state.courts.filter(c=>!c.example); state.courts.push(Object.assign({id},data)); state.activeId=id;
+  }
+  save(); state.form=null; syncForm(true); renderCourtSelect(); render();
+}
+function deleteCourt(){
+  const f=state.form; if(!f.confirm){f.confirm=true;syncForm(false);return}
+  state.courts=state.courts.filter(c=>c.id!==f.id);
+  if(!state.courts.length)state.courts=[exampleCourt()];
+  state.activeId=state.courts[0].id; save(); state.form=null; syncForm(true); renderCourtSelect(); render();
+}
+function importFromLink(){
+  if(!location.hash.startsWith("#court="))return;
+  let c=null;try{c=parseCode(decodeURIComponent(location.hash.slice(7)))}catch(e){}
+  try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
+  if(!c)return;
+  const same=state.courts.find(x=>!x.example&&Math.abs(x.lat-c.lat)<1e-5&&Math.abs(x.lon-c.lon)<1e-5&&x.bearing===c.bearing);
+  if(same){state.activeId=same.id;return}
+  const id="c"+Date.now().toString(36);
+  state.courts=state.courts.filter(x=>!x.example);
+  state.courts.push({id,name:(c.name||"Court").slice(0,60),lat:c.lat,lon:c.lon,tz:c.tz,bearing:c.bearing});
+  state.activeId=id;save();
+}
+
+/* ---------- start ---------- */
+function start(){
+  const saved=loadSaved();
+  state={courts:null,activeId:null,date:null,min:null,form:null};
+  if(saved){state.courts=saved.courts;state.activeId=saved.activeId}
+  else{state.courts=[exampleCourt()];state.activeId="example"}
+  importFromLink();
+  if(!state.courts.some(c=>c.id===state.activeId))state.activeId=state.courts[0].id;
+  const n=nowIn(activeCourt().tz), day=dayOf(activeCourt(),n.date);
+  state.date=n.date;
+  state.min=clampMin(n.min>=T0&&n.min<=T1&&day.rise!==null&&n.min>day.rise&&n.min<day.set?n.min:(day.rise!==null&&day.set!==null?(day.rise+day.set)/2+150:900));
+  let zones=[];try{zones=Intl.supportedValuesOf("timeZone")}catch(e){}
+  if(!zones.length)zones=[...new Set(CITIES.map(c=>c[4]).concat(browserTz))].sort();
+  $("f-tz").innerHTML=zones.map(z=>'<option value="'+esc(z)+'">'+esc(z.replace(/_/g," "))+"</option>").join("");
+  $("axis").innerHTML=[6,9,12,15,18,21].map(h=>'<span style="left:'+((h*60-T0)/(T1-T0)*100)+'%">'+pad(h)+":00</span>").join("");
+  renderCourtSelect(); syncForm(true); render();
+
+  $("time").addEventListener("input",e=>{state.min=clampMin(+e.target.value);render()});
+  $("t-minus").addEventListener("click",()=>{state.min=clampMin(state.min-15);render()});
+  $("t-plus").addEventListener("click",()=>{state.min=clampMin(state.min+15);render()});
+  $("t-now").addEventListener("click",()=>{const n=nowIn(shownCourt().tz);state.date=n.date;state.min=clampMin(n.min);render()});
+  $("date").addEventListener("change",e=>{if(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)){state.date=e.target.value;render()}else e.target.value=state.date});
+  $("court").addEventListener("change",e=>{state.activeId=e.target.value;state.form=null;save();syncForm(true);render()});
+  $("btn-add").addEventListener("click",()=>openForm("add"));
+  $("btn-edit").addEventListener("click",()=>openForm("edit"));
+  $("f-cancel").addEventListener("click",closeForm);
+  $("f-name").addEventListener("input",e=>{state.form.name=e.target.value;if(state.form.mode==="edit")$("f-code").value=courtLink(state.form)});
+  $("f-search").addEventListener("click",doSearch);
+  $("f-place").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();doSearch()}});
+  $("f-tz").addEventListener("change",e=>{state.form.tz=e.target.value;state.form.tzManual=true;syncForm(false);render()});
+  $("f-bearing").addEventListener("input",e=>setBearing(e.target.value));
+  $("f-bearing-num").addEventListener("change",e=>setBearing(e.target.value));
+  $("f-delete").addEventListener("click",deleteCourt);
+  $("f-copy").addEventListener("click",()=>{
+    const b=$("f-copy"), link=$("f-code").value;
+    const done=()=>{b.textContent="Copied";setTimeout(()=>{b.textContent="Copy link"},1600)};
+    const manual=()=>{$("f-code").focus();$("f-code").select();b.textContent="Select and copy the link"};
+    try{navigator.clipboard.writeText(link).then(done,manual)}catch(e){manual()}
+  });
+  $("court-form").addEventListener("submit",submitForm);
+}
+start();
+</script>
+</body>
+</html>
