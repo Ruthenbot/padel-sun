@@ -4,127 +4,79 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Padel sun</title>
-<meta name="description" content="Padel sun shows which end of a padel court looks into the sun, for each time of the day.">
+<meta name="description" content="Padel sun shows which end of a padel court looks into the sun, for each time of the day, on a satellite image of the court.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-/* Layout idea: one sky dial with the court in the centre is the hero; all other parts stay quiet around it. */
-:root{--bg:#e9eff5;--surface:#fff;--ink:#13243b;--muted:#56667c;--line:#cdd8e4;--court:#1f6fc2;--sun:#f2a200;--accent:#0b4f9e;--ok:#1f8f63;--slight:#c2b21a;--warn:#e08a00;--bad:#d4421e;--night:#aebbcb;--display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;--body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0c1524;--surface:#152238;--ink:#e8eef7;--muted:#96a6bb;--line:#2b3c57;--court:#2b7fd6;--sun:#ffc23d;--accent:#8cc0ff;--ok:#3fbf8a;--slight:#d9cb4a;--warn:#f0a630;--bad:#ff6b45;--night:#26354f}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#0c1524;--surface:#152238;--ink:#e8eef7;--muted:#96a6bb;--line:#2b3c57;--court:#2b7fd6;--sun:#ffc23d;--accent:#8cc0ff;--ok:#3fbf8a;--slight:#d9cb4a;--warn:#f0a630;--bad:#ff6b45;--night:#26354f}
+/* One visual world: a night-blue instrument. The round satellite sun compass is the hero; the panel around it stays quiet. */
+:root{color-scheme:dark;--bg:#070b14;--surface:#0f1727;--raise:#17233b;--ink:#eef3fb;--muted:#8fa0b8;--line:#25334f;--court:#2b7fd6;--sun:#ffc233;--ok:#35d08b;--slight:#d8d34a;--warn:#ffa02e;--bad:#ff5a3c;--night:#1c2842;--display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;--body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--body);-webkit-text-size-adjust:100%}
+body{background:radial-gradient(1100px 620px at 50% -220px,#172b55 0%,var(--bg) 72%) fixed,var(--bg);color:var(--ink);font:400 16px/1.45 var(--body);-webkit-text-size-adjust:100%}
 [hidden]{display:none!important}
 h1,h2{font-family:var(--display);margin:0;text-wrap:balance}
 button,select,input{font:inherit;color:inherit}
-button{cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;font-weight:600}
-button:hover{border-color:var(--accent)}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--surface)}
-select,input[type=text],input[type=date],input[type=number]{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;min-width:0}
+button{cursor:pointer;border:1px solid var(--line);background:var(--raise);border-radius:9px;padding:8px 14px;font-weight:600}
+button:hover{border-color:var(--sun)}
+button.primary{background:var(--sun);border-color:var(--sun);color:#10151f}
+select,input[type=text],input[type=date],input[type=number]{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:8px 10px;min-width:0}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
-.app{max-width:1060px;margin:0 auto;padding:20px 16px 32px;display:flex;flex-direction:column;gap:16px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.app{max-width:1100px;margin:0 auto;padding:20px 16px 32px;display:flex;flex-direction:column;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px}
 .muted{color:var(--muted)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-<div class="app">
-
-<style>
+.note{margin:0;padding:8px 12px;border-left:4px solid var(--sun);background:var(--raise);border-radius:0 8px 8px 0;font-size:14px}
 .top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
-.brand h1{font-size:44px;line-height:.95;font-weight:700;letter-spacing:.01em;text-transform:uppercase}
-.brand h1 span{color:var(--sun)}
-.brand p{margin:4px 0 0;color:var(--muted)}
+.brand h1{font-size:52px;line-height:.9;font-weight:700;letter-spacing:.02em;text-transform:uppercase}
+.brand h1 span{color:var(--sun);text-shadow:0 0 26px rgba(255,194,51,.55)}
+.brand p{margin:6px 0 0;color:var(--muted)}
 .courtbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .courtbar label{font-weight:600}
 .courtbar select{max-width:min(60vw,280px)}
-.note{margin:0;padding:8px 12px;border-left:4px solid var(--sun);background:var(--surface);border-radius:0 8px 8px 0;font-size:14px}
-</style>
-<header class="top">
-  <div class="brand">
-    <h1>Padel <span>sun</span></h1>
-    <p>Find the end of the court that looks into the sun.</p>
-  </div>
-  <div class="courtbar">
-    <label for="court">Court</label>
-    <select id="court"></select>
-    <button type="button" id="btn-edit">Edit</button>
-    <button type="button" id="btn-add" class="primary">Add court</button>
-  </div>
-</header>
-<p class="note" id="example-note" hidden>This is an example court. Select <strong>Add court</strong> to find your court on the satellite map.</p>
-
-<style>
 .grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
-@media (min-width:880px){.grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}}
+@media (min-width:900px){.grid{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);align-items:start}.stagecard{position:sticky;top:16px}}
 .panel{display:flex;flex-direction:column;gap:16px;min-width:0}
-@media (min-width:880px){.dialcard{position:sticky;top:16px}}
-.dialcard{padding:8px 8px 12px}
-#dial{display:block;width:100%;height:auto;max-height:76vh}
-.dialcard figcaption{font-size:13px;color:var(--muted);text-align:center;padding:0 8px}
 figure{margin:0}
-#dial text{font-family:var(--body);fill:var(--muted)}
-#dial .cardinal{font-family:var(--display);font-weight:700;font-size:20px;fill:var(--ink)}
-#dial .horizon{fill:none;stroke:var(--ink);stroke-width:1.5}
-#dial .altring{fill:none;stroke:var(--line);stroke-width:1}
-#dial .tick{stroke:var(--line);stroke-width:1}
+/* stage */
+.stagecard{padding:12px;background:radial-gradient(circle at 50% 44%,#16264a 0%,var(--surface) 72%);z-index:4}
+.stagecard.editing{position:sticky;top:8px}
+.stage{position:relative;width:100%;max-width:min(100%,70vh);aspect-ratio:1;margin:0 auto}
+.disc,#map,#light{position:absolute;inset:7.547%;border-radius:50%;overflow:hidden}
+.disc{background:radial-gradient(circle,#1d3058 0%,#0b1322 100%)}
+#map{z-index:1}
+#map.leaflet-container{background:#0b1322;font:inherit}
+#light{z-index:2;pointer-events:none;box-shadow:inset 0 0 70px rgba(0,0,0,.6)}
+#dial{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible}
+.stage.editing .fade,.stage.editing #g-sun,.stage.editing #g-labels{opacity:.3}
+.stage.hasmap #g-court{display:none}
+.stagecard figcaption{font-size:12px;color:var(--muted);text-align:center;padding:8px 8px 0}
+#dial text{font-family:var(--body);fill:#fff}
+#dial .cardinal{font-family:var(--display);font-weight:700;font-size:21px;fill:var(--ink)}
+#dial .horizon{fill:none;stroke:#fff;stroke-width:2;opacity:.92}
+#dial .altring{fill:none;stroke:#fff;stroke-width:1;opacity:.16}
 #dial .turf{fill:var(--court)}
-#dial .wall{fill:none;stroke:var(--ink);stroke-width:2}
+#dial .wall{fill:none;stroke:#fff;stroke-width:2}
 #dial .cl{stroke:#fff;stroke-width:1.2;fill:none}
 #dial .net{stroke:#fff;stroke-width:2.4;stroke-dasharray:2 2}
-#dial .player{fill:#fff;stroke:var(--ink);stroke-width:1}
+#dial .player{fill:#fff;stroke:#0b1220;stroke-width:1}
 #dial .half{opacity:0}
 #dial .half[data-level="1"]{fill:var(--slight);opacity:.45}
 #dial .half[data-level="2"]{fill:var(--warn);opacity:.6}
 #dial .half[data-level="3"]{fill:var(--bad);opacity:.72}
-#dial .endlabel{font-family:var(--display);font-weight:600;font-size:14px;fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:4px}
-#dial .path{fill:none;stroke:var(--sun);stroke-width:2;stroke-linecap:round}
-#dial .hourdot{fill:var(--sun)}
-#dial .hour{font-size:10px;font-variant-numeric:tabular-nums;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
-#dial .beam{stroke:var(--sun);stroke-width:2.5;stroke-dasharray:5 5;stroke-linecap:round}
-#dial .sun{fill:var(--sun);stroke:var(--ink);stroke-width:1.5}
-#dial .ray{stroke:var(--sun);stroke-width:2.5;stroke-linecap:round}
-#dial .down{font-family:var(--display);font-size:16px;font-weight:600;fill:var(--muted)}
-</style>
-<main class="grid">
-<figure class="card dialcard">
-  <svg id="dial" viewBox="-212 -212 424 424" role="img" aria-labelledby="dial-title">
-    <title id="dial-title">Top view of the court with the position of the sun</title>
-    <circle class="altring" r="60"></circle>
-    <circle class="altring" r="120"></circle>
-    <circle class="horizon" r="180"></circle>
-    <g id="g-ticks"></g>
-    <text class="cardinal" x="0" y="-189" text-anchor="middle">N</text>
-    <text class="cardinal" x="197" y="7" text-anchor="middle">E</text>
-    <text class="cardinal" x="0" y="205" text-anchor="middle">S</text>
-    <text class="cardinal" x="-197" y="7" text-anchor="middle">W</text>
-    <text x="4" y="-123" font-size="9">30°</text>
-    <g id="g-court">
-      <rect class="turf" x="-30" y="-60" width="60" height="120"></rect>
-      <rect class="half" id="half-a" x="-30" y="-60" width="60" height="60"></rect>
-      <rect class="half" id="half-b" x="-30" y="0" width="60" height="60"></rect>
-      <rect class="cl" x="-30" y="-60" width="60" height="120"></rect>
-      <path class="cl" d="M-30-41.7H30M-30 41.7H30M0-41.7V41.7"></path>
-      <path class="net" d="M-32 0H32"></path>
-      <rect class="wall" x="-32" y="-62" width="64" height="124" rx="2"></rect>
-      <circle class="player" cx="-14" cy="-48" r="3.6"></circle><circle class="player" cx="14" cy="-48" r="3.6"></circle>
-      <circle class="player" cx="-14" cy="48" r="3.6"></circle><circle class="player" cx="14" cy="48" r="3.6"></circle>
-    </g>
-    <g id="g-path"></g>
-    <g id="g-sun"></g>
-    <g id="g-labels"></g>
-  </svg>
-  <figcaption>North is up. The outer ring is the horizon. The centre is directly above the court. The yellow line is the path of the sun on this day.</figcaption>
-</figure>
-
-<div class="panel">
-
-<style>
-.editor h2{font-size:26px;font-weight:600;margin-bottom:10px}
+#dial .path{fill:none;stroke:var(--sun);stroke-width:2.6;stroke-linecap:round;filter:drop-shadow(0 0 4px rgba(255,194,51,.8))}
+#dial .hourdot{fill:var(--sun);stroke:#0b1220;stroke-width:.8}
+#dial .hour{font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;paint-order:stroke;stroke:rgba(5,9,20,.85);stroke-width:3px}
+#dial .beam{stroke:var(--sun);stroke-width:3;stroke-dasharray:2 7;stroke-linecap:round;opacity:.9}
+#dial .sun{fill:#ffe08a;stroke:#fff;stroke-width:1.5}
+#dial .ray{stroke:var(--sun);stroke-width:2.6;stroke-linecap:round}
+#dial .down{font-family:var(--display);font-size:20px;font-weight:600;fill:#c9d6ee;letter-spacing:.08em;text-transform:uppercase;paint-order:stroke;stroke:rgba(5,9,20,.8);stroke-width:4px}
+#dial .pill{stroke:#0b1220;stroke-width:1.2}
+#dial .pilltext{font-family:var(--display);font-weight:700;font-size:12px;letter-spacing:.03em;fill:#0b1220}
+#dial .lv0{fill:var(--ok)}#dial .lv1{fill:var(--slight)}#dial .lv2{fill:var(--warn)}#dial .lv3{fill:var(--bad)}#dial .lvn{fill:#c9d6ee}
+#dial .pilltext.lv0,#dial .pilltext.lv1,#dial .pilltext.lv2,#dial .pilltext.lv3,#dial .pilltext.lvn{fill:#0b1220}
+/* editor */
+.editor h2{font-size:28px;font-weight:600;margin-bottom:10px}
 .editor form{display:flex;flex-direction:column;gap:14px}
 .field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .field label,.field .lab{font-weight:600;font-size:14px}
@@ -135,17 +87,119 @@ figure{margin:0}
 .searchrow input{flex:1}
 .results{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .results button{width:100%;text-align:left;font-weight:400;font-size:14px;padding:6px 10px}
-.maphold{position:relative}
-#map{height:min(58vh,380px);border-radius:10px;border:1px solid var(--line);z-index:0;background:var(--night)}
-#map-note{position:absolute;left:8px;right:8px;bottom:26px;z-index:500;background:var(--surface);border-left:4px solid var(--bad);border-radius:0 8px 8px 0;padding:8px 10px;font-size:13px}
 .alignnum{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .alignnum input{width:84px}
 .formbtns{display:flex;flex-wrap:wrap;gap:8px}
 .formbtns .spacer{flex:1}
 button.danger{color:var(--bad)}
-a{color:var(--accent)}
+a{color:var(--sun)}
 #f-code{width:100%;font-size:13px}
+input[type=range].plain{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:0;padding:0;border:0;cursor:pointer}
+input[type=range].plain::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range].plain::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range].plain::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--sun);border:3px solid var(--surface);margin-top:-9px}
+input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--sun);border:3px solid var(--surface)}
+/* readout */
+#r-verdict{font:700 30px/1.05 var(--display);letter-spacing:.01em;margin-bottom:10px;text-wrap:balance}
+#r-verdict[data-level="0"]{color:var(--ok)}#r-verdict[data-level="1"]{color:var(--slight)}#r-verdict[data-level="2"]{color:var(--warn)}#r-verdict[data-level="3"]{color:var(--bad)}#r-verdict[data-level="n"]{color:#c9d6ee}
+.clock{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:flex-end}
+#r-time{font:700 96px/0.82 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+#r-date{font-weight:600;padding-bottom:4px}
+.gauges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.gauge{background:var(--raise);border-radius:10px;padding:8px 10px;min-width:0}
+.gauge span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.gauge b{font:600 24px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.ends{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}
+.end{background:var(--raise);border-left:8px solid var(--night);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.end[data-level="0"]{border-left-color:var(--ok)}.end[data-level="1"]{border-left-color:var(--slight)}.end[data-level="2"]{border-left-color:var(--warn)}.end[data-level="3"]{border-left-color:var(--bad)}
+.end .verdict{font:600 24px/1.1 var(--display)}
+.end .name{font-weight:600;font-size:14px}
+.end .detail{font-size:13px;color:var(--muted)}
+/* timeline */
+.timecard{display:flex;flex-direction:column;gap:10px}
+.timehead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.timecard h2,.summary h2{font-size:24px;font-weight:600}
+.track{position:relative;margin:0 12px;display:flex;flex-direction:column;gap:4px;border-radius:6px}
+.track:focus-within{outline:3px solid var(--sun);outline-offset:6px}
+#curve{display:block;width:100%;height:64px;overflow:visible}
+#curve-area{fill:var(--sun);opacity:.2}
+#curve-line{fill:none;stroke:var(--sun);stroke-width:2;vector-effect:non-scaling-stroke}
+#curve .hz{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.strip-label{font-size:12px;color:var(--muted);margin-top:2px}
+.strip{display:block;width:100%;height:14px;border-radius:3px;shape-rendering:crispEdges}
+.strip .n{fill:var(--night)}.strip .l0{fill:var(--ok)}.strip .l1{fill:var(--slight)}.strip .l2{fill:var(--warn)}.strip .l3{fill:var(--bad)}
+#playhead{position:absolute;top:0;bottom:18px;width:2px;margin-left:-1px;background:#fff;pointer-events:none}
+#sundot{position:absolute;left:-10px;width:22px;height:22px;border-radius:50%;background:#ffe08a;border:2px solid #fff;box-shadow:0 0 16px 4px rgba(255,194,51,.75)}
+#time{position:absolute;left:-12px;top:0;width:calc(100% + 24px);height:100%;margin:0;opacity:0;cursor:pointer;touch-action:pan-y;-webkit-appearance:none;appearance:none}
+#time::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:60px}
+#time::-moz-range-thumb{width:24px;height:60px;border:0}
+.axis{position:relative;height:16px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.axis span{position:absolute;transform:translateX(-50%)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.timebtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.timebtns .datefield{display:flex;gap:8px;align-items:center;margin-left:auto}
+.timebtns label{font-weight:600;font-size:14px}
+.summary dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:8px 0 0}
+.summary dt{font-weight:600}
+.summary dd{margin:0;font-variant-numeric:tabular-nums}
+.foot{font-size:13px;color:var(--muted);margin:0;max-width:70ch}
+@media (max-width:480px){#r-time{font-size:76px}.brand h1{font-size:42px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+  <div class="brand">
+    <h1>Padel <span>sun</span></h1>
+    <p>See which end of the court looks into the sun.</p>
+  </div>
+  <div class="courtbar">
+    <label for="court">Court</label>
+    <select id="court"></select>
+    <button type="button" id="btn-edit">Edit</button>
+    <button type="button" id="btn-add" class="primary">Add court</button>
+  </div>
+</header>
+<p class="note" id="example-note" hidden>This is an example court. Select <strong>Add court</strong> to find your court on the satellite image.</p>
+
+<main class="grid">
+<figure class="card stagecard" id="stagecard">
+  <div class="stage" id="stage">
+    <div class="disc"></div>
+    <div id="map"></div>
+    <div id="light"></div>
+    <svg id="dial" viewBox="-212 -212 424 424" role="img" aria-labelledby="dial-title">
+      <title id="dial-title">Top view of the court with the position of the sun</title>
+      <defs><radialGradient id="halo"><stop offset="0" stop-color="#ffe08a" stop-opacity=".9"/><stop offset=".45" stop-color="#ffb020" stop-opacity=".35"/><stop offset="1" stop-color="#ffb020" stop-opacity="0"/></radialGradient></defs>
+      <g class="fade"><circle class="altring" r="60"></circle><circle class="altring" r="120"></circle></g>
+      <circle class="horizon" r="180"></circle>
+      <text class="cardinal" x="0" y="-189" text-anchor="middle">N</text>
+      <text class="cardinal" x="198" y="7" text-anchor="middle">E</text>
+      <text class="cardinal" x="0" y="206" text-anchor="middle">S</text>
+      <text class="cardinal" x="-198" y="7" text-anchor="middle">W</text>
+      <g id="g-court">
+        <rect class="turf" x="-30" y="-60" width="60" height="120"></rect>
+        <rect class="half" id="half-a" x="-30" y="-60" width="60" height="60"></rect>
+        <rect class="half" id="half-b" x="-30" y="0" width="60" height="60"></rect>
+        <rect class="cl" x="-30" y="-60" width="60" height="120"></rect>
+        <path class="cl" d="M-30-41.7H30M-30 41.7H30M0-41.7V41.7"></path>
+        <path class="net" d="M-32 0H32"></path>
+        <rect class="wall" x="-32" y="-62" width="64" height="124" rx="2"></rect>
+        <circle class="player" cx="-14" cy="-48" r="3.6"></circle><circle class="player" cx="14" cy="-48" r="3.6"></circle>
+        <circle class="player" cx="-14" cy="48" r="3.6"></circle><circle class="player" cx="14" cy="48" r="3.6"></circle>
+      </g>
+      <g id="g-path" class="fade"></g>
+      <g id="g-sun"></g>
+      <g id="g-labels"></g>
+    </svg>
+  </div>
+  <p class="note" id="stage-note" hidden></p>
+  <figcaption>North is up. The ring is the horizon. The yellow line is the path of the sun on this day. Dark lines are the shadows of the players and the corner posts.<span id="attrib" hidden> Imagery: Powered by Esri. Esri, Maxar, Earthstar Geographics, GIS User Community. Search © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Map: Leaflet.</span></figcaption>
+</figure>
+
+<div class="panel">
 <section class="card editor" id="editor" hidden>
   <h2 id="editor-title">Add court</h2>
   <form id="court-form" autocomplete="off">
@@ -164,12 +218,13 @@ a{color:var(--accent)}
     </div>
     <div class="field">
       <label for="f-bearing">Position and alignment</label>
-      <div class="maphold">
-        <div id="map"></div>
-        <div id="map-note" hidden></div>
+      <span class="hint" id="f-maphelp">Drag the satellite image until the yellow outline is on the court. Then turn the outline with the slider.</span>
+      <div class="alignnum" id="f-zoomrow">
+        <button type="button" id="f-zout" aria-label="Zoom out">−</button>
+        <button type="button" id="f-zin" aria-label="Zoom in">+</button>
+        <span class="muted">Zoom</span>
       </div>
-      <span class="hint">Move the map until the yellow outline is on the court. Zoom in. Then turn the outline with the slider.</span>
-      <input type="range" id="f-bearing" min="0" max="179" step="1" value="0">
+      <input type="range" class="plain" id="f-bearing" min="0" max="179" step="1" value="0">
       <div class="alignnum">
         <input type="number" id="f-bearing-num" min="0" max="179" step="1" value="0" aria-label="Alignment in degrees">
         <span class="muted">degrees from north</span>
@@ -194,28 +249,13 @@ a{color:var(--accent)}
   </form>
 </section>
 
-<style>
-.readout{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline}
-#r-time{font:700 76px/0.9 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.01em}
-.readout .meta{display:flex;flex-direction:column;gap:2px;min-width:0}
-#r-date{font-weight:600}
-.ends{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:14px}
-.end{border:1px solid var(--line);border-left:8px solid var(--night);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
-.end[data-level="0"]{border-left-color:var(--ok)}
-.end[data-level="1"]{border-left-color:var(--slight)}
-.end[data-level="2"]{border-left-color:var(--warn)}
-.end[data-level="3"]{border-left-color:var(--bad)}
-.end .verdict{font:600 24px/1.1 var(--display)}
-.end .name{font-weight:600;font-size:14px}
-.end .detail{font-size:13px;color:var(--muted)}
-</style>
 <section class="card">
-  <div class="readout">
-    <div id="r-time">--:--</div>
-    <div class="meta">
-      <span id="r-date"></span>
-      <span id="r-sun" class="muted"></span>
-    </div>
+  <div id="r-verdict" data-level="n"></div>
+  <div class="clock"><div id="r-time">--:--</div><span id="r-date"></span></div>
+  <div class="gauges">
+    <div class="gauge"><span>Sun direction</span><b id="g-az">–</b></div>
+    <div class="gauge"><span>Sun height</span><b id="g-alt">–</b></div>
+    <div class="gauge"><span>Shadow of 1 m</span><b id="g-sh">–</b></div>
   </div>
   <div class="ends">
     <div class="end" id="end-a"><span class="verdict"></span><span class="name"></span><span class="detail"></span></div>
@@ -223,37 +263,17 @@ a{color:var(--accent)}
   </div>
 </section>
 
-<style>
-.timecard{display:flex;flex-direction:column;gap:10px}
-.timecard h2,.summary h2{font-size:22px;font-weight:600}
-input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:0;padding:0;border:0;cursor:pointer}
-input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
-input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--sun);border:3px solid var(--surface);box-shadow:0 0 0 1.5px var(--ink);margin-top:-9px}
-input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--sun);border:3px solid var(--surface);box-shadow:0 0 0 1.5px var(--ink)}
-.track{position:relative;margin:0 12px;display:flex;flex-direction:column;gap:4px}
-.strip-label{font-size:12px;color:var(--muted);margin-top:2px}
-.strip{display:block;width:100%;height:14px;border-radius:3px;shape-rendering:crispEdges}
-.strip .n{fill:var(--night)}.strip .l0{fill:var(--ok)}.strip .l1{fill:var(--slight)}.strip .l2{fill:var(--warn)}.strip .l3{fill:var(--bad)}
-#playhead{position:absolute;top:0;bottom:18px;width:2px;margin-left:-1px;background:var(--ink);pointer-events:none}
-.axis{position:relative;height:16px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
-.axis span{position:absolute;transform:translateX(-50%)}
-.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
-.timebtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.timebtns .datefield{display:flex;gap:8px;align-items:center;margin-left:auto}
-.timebtns label{font-weight:600;font-size:14px}
-</style>
 <section class="card timecard">
-  <h2><label for="time">Time</label></h2>
-  <input type="range" id="time" min="300" max="1380" step="5" value="720" aria-describedby="r-time">
+  <div class="timehead"><h2><label for="time">Time</label></h2><button type="button" id="t-play" class="primary">▶ Play day</button></div>
   <div class="track">
+    <svg id="curve" viewBox="0 0 216 50" preserveAspectRatio="none" aria-hidden="true"><path id="curve-area"></path><line class="hz" x1="0" x2="216" y1="44" y2="44"></line><path id="curve-line"></path></svg>
     <span class="strip-label" id="strip-a-label"></span>
     <svg class="strip" id="strip-a" viewBox="0 0 216 1" preserveAspectRatio="none" aria-hidden="true"></svg>
     <span class="strip-label" id="strip-b-label"></span>
     <svg class="strip" id="strip-b" viewBox="0 0 216 1" preserveAspectRatio="none" aria-hidden="true"></svg>
     <div class="axis" id="axis"></div>
-    <div id="playhead"></div>
+    <div id="playhead"><i id="sundot"></i></div>
+    <input type="range" id="time" min="300" max="1380" step="5" value="720" aria-describedby="r-time">
   </div>
   <div class="legend">
     <span><i style="background:var(--ok)"></i>No glare</span>
@@ -270,12 +290,6 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
   </div>
 </section>
 
-<style>
-.summary dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:8px 0 0}
-.summary dt{font-weight:600}
-.summary dd{margin:0;font-variant-numeric:tabular-nums}
-.foot{font-size:13px;color:var(--muted);margin:0;max-width:70ch}
-</style>
 <section class="card summary">
   <h2>This day</h2>
   <dl>
@@ -284,21 +298,19 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
     <dt>Sunrise, sunset</dt><dd id="s-rise"></dd>
   </dl>
 </section>
-
 </div>
 </main>
 
-<p class="foot">The rating assumes a clear sky. It uses the direction in which players look across the net and the height of the sun. Roofs, trees and buildings are not part of the calculation.</p>
-
+<p class="foot">The rating assumes a clear sky. It uses the direction in which players look across the net and the height of the sun. Roofs, trees and buildings are not part of the calculation. Shadows are for a player of 1.8 m and corner posts of 4 m.</p>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/tz-lookup@6.1.25/tz.js"></script>
 <script>
 "use strict";
-/* ---------- settings: change these two lines only ---------- */
+/* ---------- settings ---------- */
+/* The map key stays in the next line. Updates of this file keep that line as it is. */
 const ESRI_KEY="AAPTaUagy_nEVAG2ZctxcB_zvew..prkK6VG15-ByAlmFUr60lsG8ijBRWOT35PM1gXWl4Sl6eZXgpydWDunG5tw1XX-2fvCfZWvdELLbLqfsuP_9RqJcAqUO8P96S3YCNnQ81EaJ9I0R2q3Se7-HLouz8Ci2domSTWJGNuJSfB2Fzj_P69JUBJQ-qReYB_UjKvFEzH0rn7pDu8rguJz-Ivjl8OkYsvZ2p76bPviCEW3m-wXsL9uqScOk0oaXQVFq-H8l8BJgWaWedJKZFyZZzA..AT1_HqR8bxip";   /* API key from location.arcgis.com, privilege: Basemaps */
-const SEARCH_ENABLED=true;              /* false stops all requests to the OpenStreetMap search (Nominatim) */
-
+const SEARCH_ENABLED=true;   /* false stops all requests to the OpenStreetMap search (Nominatim) */
 const CITIES=[["Berlin","Germany",52.52,13.405,"Europe/Berlin"],["Hamburg","Germany",53.55,9.99,"Europe/Berlin"],["Munich","Germany",48.137,11.575,"Europe/Berlin"],["Cologne","Germany",50.938,6.96,"Europe/Berlin"],["Frankfurt","Germany",50.11,8.68,"Europe/Berlin"],["Düsseldorf","Germany",51.227,6.773,"Europe/Berlin"],["Stuttgart","Germany",48.775,9.18,"Europe/Berlin"],
 ["Madrid","Spain",40.417,-3.703,"Europe/Madrid"],["Barcelona","Spain",41.385,2.173,"Europe/Madrid"],["Valencia","Spain",39.47,-0.376,"Europe/Madrid"],["Seville","Spain",37.389,-5.984,"Europe/Madrid"],["Málaga","Spain",36.72,-4.42,"Europe/Madrid"],["Marbella","Spain",36.51,-4.885,"Europe/Madrid"],["Palma","Spain",39.57,2.65,"Europe/Madrid"],["Bilbao","Spain",43.263,-2.935,"Europe/Madrid"],["Alicante","Spain",38.345,-0.481,"Europe/Madrid"],["Zaragoza","Spain",41.65,-0.887,"Europe/Madrid"],["Las Palmas","Spain",28.124,-15.43,"Atlantic/Canary"],["Santa Cruz de Tenerife","Spain",28.47,-16.25,"Atlantic/Canary"],
 ["Paris","France",48.857,2.352,"Europe/Paris"],["Lyon","France",45.764,4.836,"Europe/Paris"],["Marseille","France",43.296,5.37,"Europe/Paris"],["Toulouse","France",43.605,1.444,"Europe/Paris"],["Nice","France",43.71,7.262,"Europe/Paris"],["Bordeaux","France",44.838,-0.579,"Europe/Paris"],
@@ -412,88 +424,162 @@ function shownCourt(){
 }
 const clampMin=m=>Math.min(T1,Math.max(T0,Math.round(m/5)*5));
 
+
+/* ---------- satellite stage ---------- */
+const hasKey=!!ESRI_KEY&&ESRI_KEY.indexOf("PASTE_ESRI")<0;
+const SHORT=["CLEAR","SLIGHT","SOME","STRONG"], TINT=["#000","#d8d34a","#ffa02e","#ff5a3c"], TINTA=[0,.3,.42,.55];
+const PLAYERS=[[6.5,-2.5],[6.5,2.5],[-6.5,-2.5],[-6.5,2.5]], POSTS=[[10,-5],[10,5],[-10,-5],[-10,5]];
+let map=null,lay=null,viewKey="",last=null;
+function stageNote(t){const n=$("stage-note");n.textContent=t;n.hidden=!t}
+function meterFn(c){
+  const a=c.bearing*RAD,ux=Math.sin(a),uy=Math.cos(a),px=Math.cos(a),py=-Math.sin(a),kLat=1/111320,kLon=1/(111320*Math.cos(c.lat*RAD));
+  const pt=(al,ac)=>[c.lat+(al*uy+ac*py)*kLat,c.lon+(al*ux+ac*px)*kLon];
+  pt.off=(b,e,n)=>[b[0]+n*kLat,b[1]+e*kLon];
+  return pt;
+}
+function viewZoom(lat){const d=$("map").clientWidth||400;return Math.min(21,Math.log2(156543.03392*Math.cos(lat*RAD)*d*0.4/20))}
+function initMap(){
+  if(map)return true;
+  if(typeof L==="undefined"){stageNote("The map library did not load. Check the internet connection. Then load the page again.");return false}
+  if(!hasKey){stageNote("The satellite view is off, because the map key is missing. Put your Esri key into the line that starts with const ESRI_KEY.");return false}
+  map=L.map("map",{zoomControl:false,attributionControl:false,zoomSnap:0,zoomDelta:0.5,minZoom:3,maxZoom:21,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,touchZoom:false,boxZoom:false,keyboard:false});
+  const tiles=L.tileLayer("https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token="+encodeURIComponent(ESRI_KEY),{maxNativeZoom:19,maxZoom:21}).addTo(map);
+  let bad=0;tiles.on("tileerror",()=>{if(++bad===4)stageNote("The satellite image does not load. Check the map key and its referrer setting.")});
+  const half=()=>L.polygon([],{stroke:false,fillOpacity:0,interactive:false}).addTo(map);
+  const sh=w=>L.polyline([],{color:"#03050b",opacity:.55,weight:w,lineCap:"round",interactive:false}).addTo(map);
+  lay={a:half(),b:half(),sp:PLAYERS.map(()=>sh(6)),so:POSTS.map(()=>sh(3)),
+    outline:L.polygon([],{color:"#fff",weight:2,fill:false,interactive:false}).addTo(map),
+    net:L.polyline([],{color:"#fff",weight:2,dashArray:"3 5",interactive:false}).addTo(map),
+    pl:PLAYERS.map(()=>L.circleMarker([0,0],{radius:4.5,color:"#0b1220",weight:1.5,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(map))};
+  map.on("move",()=>{const f=state.form;if(!f)return;const c=map.getCenter().wrap();f.lat=c.lat;f.lon=c.lng;drawCourt()});
+  map.on("moveend",()=>{const f=state.form;if(!f)return;if(!f.tzManual)f.tz=tzFor(f.lat,f.lon);syncForm(false);render()});
+  $("stage").classList.add("hasmap");$("attrib").hidden=false;
+  return true;
+}
+function setInteractive(on){
+  $("stage").classList.toggle("editing",on);$("stagecard").classList.toggle("editing",on);
+  if(map)["dragging","scrollWheelZoom","doubleClickZoom","touchZoom"].forEach(h=>map[h][on?"enable":"disable"]());
+}
+function placeView(){
+  if(!map||state.form)return;
+  const c=activeCourt(),k=[c.lat,c.lon,$("map").clientWidth].join("|");
+  if(k===viewKey)return;viewKey=k;map.invalidateSize();map.setView([c.lat,c.lon],viewZoom(c.lat),{animate:false});
+}
+function drawCourt(){
+  if(!map||!last)return;
+  const c=shownCourt(),pt=meterFn(c),ed=!!state.form,{cur,lv,up}=last;
+  lay.outline.setLatLngs([pt(10,-5),pt(10,5),pt(-10,5),pt(-10,-5)]);lay.outline.setStyle({color:ed?"#ffc233":"#fff",weight:ed?3:2});
+  lay.net.setLatLngs([pt(0,-5),pt(0,5)]);
+  lay.a.setLatLngs([pt(10,-5),pt(10,5),pt(0,5),pt(0,-5)]);lay.b.setLatLngs([pt(0,-5),pt(0,5),pt(-10,5),pt(-10,-5)]);
+  [lay.a,lay.b].forEach((h,i)=>h.setStyle(up?{fillColor:TINT[lv[i]],fillOpacity:TINTA[lv[i]]}:{fillColor:"#cfe6ff",fillOpacity:cur.alt<-1?.16:0}));
+  const a=cur.alt*RAD,e=-Math.sin(cur.az*RAD),n=-Math.cos(cur.az*RAD),vis=cur.alt>0.6;
+  const cast=(list,lines,h,max)=>list.forEach((p,i)=>{const b=pt(p[0],p[1]),len=vis?Math.min(h/Math.tan(a),max):0;lines[i].setLatLngs(vis?[b,pt.off(b,e*len,n*len)]:[])});
+  cast(PLAYERS,lay.sp,1.8,45);cast(POSTS,lay.so,4,70);
+  PLAYERS.forEach((p,i)=>lay.pl[i].setLatLng(pt(p[0],p[1])));
+}
+
 /* ---------- render ---------- */
 function polar(az,alt,R){const r=(90-Math.max(alt,0))/90*R,a=az*RAD;return [r*Math.sin(a),-r*Math.cos(a)]}
-let stripKey="";
+let dayKey="";
 function render(){
-  const c=shownCourt(), day=dayOf(c,state.date), ends=endsOf(c);
-  const cur=sunPos(toUtc(state.date,state.min,c.tz),c.lat,c.lon);
-  const up=cur.alt>0;
-  const sc=ends.map(e=>glare(cur.alt,cur.az,e.facing)), lv=sc.map(levelOf);
+  const c=shownCourt(),day=dayOf(c,state.date),ends=endsOf(c);
+  const cur=sunPos(toUtc(state.date,state.min,c.tz),c.lat,c.lon),up=cur.alt>0;
+  const sc=ends.map(e=>glare(cur.alt,cur.az,e.facing)),lv=sc.map(levelOf),worst=Math.max(lv[0],lv[1]),wi=sc[0]>=sc[1]?0:1;
+  placeView();last={cur,lv,up};drawCourt();
+
+  /* light on the satellite image: warm at low sun, dark at night */
+  const nf=Math.max(0,Math.min(1,(4-cur.alt)/10)),wf=Math.max(0,1-Math.abs(cur.alt-4)/12),ar=cur.az*RAD;
+  $("light").style.background="radial-gradient(circle at "+(50+50*Math.sin(ar)).toFixed(1)+"% "+(50-50*Math.cos(ar)).toFixed(1)+"%,rgba(255,176,64,"+(0.5*wf).toFixed(3)+") 0%,rgba(255,120,50,"+(0.22*wf).toFixed(3)+") 55%,rgba(255,120,50,0) 100%),rgba(5,9,28,"+(0.66*nf).toFixed(3)+")";
 
   /* dial */
   $("g-court").setAttribute("transform","rotate("+ends[0].bearing+")");
-  $("half-a").dataset.level=up?lv[0]:0; $("half-b").dataset.level=up?lv[1]:0;
+  $("half-a").dataset.level=up?lv[0]:0;$("half-b").dataset.level=up?lv[1]:0;
   let lab="";
-  ends.forEach(e=>{const a=e.bearing*RAD,x=84*Math.sin(a),y=-84*Math.cos(a);lab+='<text class="endlabel" text-anchor="middle" x="'+x.toFixed(1)+'" y="'+(y+5).toFixed(1)+'">'+C8S[e.idx]+" end</text>"});
+  ends.forEach((e,i)=>{const a=e.bearing*RAD,rr=88+38*Math.abs(Math.sin(a)),x=rr*Math.sin(a),y=-rr*Math.cos(a),k=up?"lv"+lv[i]:"lvn";
+    lab+='<g transform="translate('+x.toFixed(1)+","+y.toFixed(1)+')"><rect class="pill '+k+'" x="-47" y="-11" width="94" height="22" rx="11"></rect><text class="pilltext '+k+'" text-anchor="middle" y="4.5">'+C8S[e.idx]+" · "+(up?SHORT[lv[i]]:"END")+"</text></g>"});
   $("g-labels").innerHTML=lab;
-  let pts="",hours="";
-  day.s.forEach(p=>{if(p.alt>0){const [x,y]=polar(p.az,p.alt,180);pts+=x.toFixed(1)+","+y.toFixed(1)+" "}});
-  for(let h=0;h<24;h++){
-    const p=day.s[h*12]; if(!p||p.alt<=1.5)continue;
-    const [x,y]=polar(p.az,p.alt,180), r=Math.hypot(x,y)||1, k=r-13>=76?(r-13)/r:r+13>=76?(r+13)/r:0;
-    hours+='<circle class="hourdot" r="2.6" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'"></circle>'+(k?'<text class="hour" text-anchor="middle" x="'+(x*k).toFixed(1)+'" y="'+(y*k+3.5).toFixed(1)+'">'+h+"</text>":"");
-  }
-  $("g-path").innerHTML=(pts?'<polyline class="path" points="'+pts+'"></polyline>':"")+hours;
   let sun="";
   if(up){
-    const [x,y]=polar(cur.az,cur.alt,180), a=cur.az*RAD, ex=180*Math.sin(a), ey=-180*Math.cos(a);
-    sun+='<line class="beam" x1="'+ex.toFixed(1)+'" y1="'+ey.toFixed(1)+'" x2="0" y2="0"></line>';
-    for(let i=0;i<8;i++){const t=i*45*RAD;sun+='<line class="ray" x1="'+(x+13*Math.cos(t)).toFixed(1)+'" y1="'+(y+13*Math.sin(t)).toFixed(1)+'" x2="'+(x+18*Math.cos(t)).toFixed(1)+'" y2="'+(y+18*Math.sin(t)).toFixed(1)+'"></line>'}
-    sun+='<circle class="sun" r="9.5" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'"></circle>';
-  }else sun='<text class="down" text-anchor="middle" x="0" y="150">Sun is down</text>';
+    const [x,y]=polar(cur.az,cur.alt,180),ex=180*Math.sin(ar),ey=-180*Math.cos(ar);
+    sun+='<line class="beam" x1="'+ex.toFixed(1)+'" y1="'+ey.toFixed(1)+'" x2="0" y2="0"></line><circle r="40" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" fill="url(#halo)"></circle>';
+    for(let i=0;i<8;i++){const t=i*45*RAD;sun+='<line class="ray" x1="'+(x+14*Math.cos(t)).toFixed(1)+'" y1="'+(y+14*Math.sin(t)).toFixed(1)+'" x2="'+(x+20*Math.cos(t)).toFixed(1)+'" y2="'+(y+20*Math.sin(t)).toFixed(1)+'"></line>'}
+    sun+='<circle class="sun" r="10" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'"></circle>';
+  }else sun='<text class="down" text-anchor="middle" x="0" y="152">'+(cur.alt>-6?"Twilight":"Night")+"</text>";
   $("g-sun").innerHTML=sun;
 
   /* readout */
+  const v=$("r-verdict");v.dataset.level=up?worst:"n";
+  v.textContent=!up?(cur.alt>-6?"Twilight. No sun glare.":"Night. No sun glare."):worst===0?"No glare at this time.":worst===3?"The "+C8[ends[wi].idx]+" end looks into the sun.":LEVELS[worst]+" at the "+C8[ends[wi].idx]+" end.";
   $("r-time").textContent=hhmm(state.min);
   $("r-date").textContent=niceDate(state.date)+" · "+c.tz.replace(/_/g," ");
-  $("r-sun").textContent=up?"Sun direction "+Math.round(cur.az)+"° ("+C16[Math.round(cur.az/22.5)%16]+"), "+Math.round(cur.alt)+"° above the horizon":"The sun is below the horizon.";
+  $("g-az").textContent=up?Math.round(cur.az)+"° "+C16[Math.round(cur.az/22.5)%16]:"–";
+  $("g-alt").textContent=Math.round(cur.alt)+"°";
+  $("g-sh").textContent=cur.alt>2?(1/Math.tan(cur.alt*RAD)).toFixed(1)+" m":up?"very long":"–";
   ["end-a","end-b"].forEach((id,i)=>{
-    const el=$(id), e=ends[i], sgn=norm(cur.az-e.facing+180)-180, d=Math.abs(sgn);
+    const el=$(id),e=ends[i],sgn=norm(cur.az-e.facing+180)-180,d=Math.abs(sgn);
     el.dataset.level=up?lv[i]:"n";
     el.children[0].textContent=up?LEVELS[lv[i]]:"Sun is down";
     el.children[1].textContent=cap(C8[e.idx])+" end";
-    const look="Players look "+C8[(e.idx+4)%8]+". ";
-    el.children[2].textContent=look+(!up?"":d<=10?"The sun is directly in front.":d<90?"The sun is "+Math.round(d)+"° to the "+(sgn>0?"right":"left")+".":d<135?"The sun is to the "+(sgn>0?"right":"left")+" side.":"The sun is behind the players.");
+    el.children[2].textContent="Players look "+C8[(e.idx+4)%8]+". "+(!up?"":d<=10?"The sun is directly in front.":d<90?"The sun is "+Math.round(d)+"° to the "+(sgn>0?"right":"left")+".":d<135?"The sun is to the "+(sgn>0?"right":"left")+" side.":"The sun is behind the players.");
   });
 
-  /* slider, strips, summary */
-  $("time").value=state.min; $("date").value=state.date;
+  /* timeline */
+  const dk=day.key+"|"+ends[0].bearing;
+  if(dk!==dayKey){dayKey=dk;renderDay(c,day,ends)}
+  $("time").value=Math.round(state.min/5)*5;$("date").value=state.date;
   $("playhead").style.left=((state.min-T0)/(T1-T0)*100)+"%";
-  const sk=day.key+"|"+ends[0].bearing;
-  if(sk!==stripKey){stripKey=sk;renderDay(c,day,ends)}
+  $("sundot").style.top=((44-Math.max(cur.alt,0)/day.scale*40)/50*$("curve").clientHeight-11)+"px";
 
-  /* header */
   $("example-note").hidden=!(activeCourt().example&&!state.form);
   $("btn-edit").hidden=!!activeCourt().example;
 }
 function renderDay(c,day,ends){
-  const rows=[[],[]], cells=[];
+  let pts="",hours="";
+  day.s.forEach(p=>{if(p.alt>0){const [x,y]=polar(p.az,p.alt,180);pts+=x.toFixed(1)+","+y.toFixed(1)+" "}});
+  for(let h=0;h<24;h++){
+    const p=day.s[h*12];if(!p||p.alt<=1.5)continue;
+    const [x,y]=polar(p.az,p.alt,180),r=Math.hypot(x,y)||1,k=r-14>=112?(r-14)/r:0;
+    hours+='<circle class="hourdot" r="3" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'"></circle>'+(k?'<text class="hour" text-anchor="middle" x="'+(x*k).toFixed(1)+'" y="'+(y*k+3.5).toFixed(1)+'">'+h+"</text>":"");
+  }
+  $("g-path").innerHTML=(pts?'<polyline class="path" points="'+pts+'"></polyline>':"")+hours;
+  day.scale=Math.max(30,Math.max(...day.s.map(p=>p.alt))+6);
+  let d="";for(let m=T0;m<=T1;m+=5){const p=day.s[m/5];d+=(d?"L":"M")+((m-T0)/5)+" "+(44-Math.max(p.alt,0)/day.scale*40).toFixed(2)}
+  $("curve-line").setAttribute("d",d);$("curve-area").setAttribute("d",d+"L216 44L0 44Z");
+  const rows=[[],[]],cells=[];
   for(let m=T0;m<T1;m+=5){
-    const p=day.s[m/5], up=p.alt>0, s=ends.map(e=>glare(p.alt,p.az,e.facing));
+    const p=day.s[m/5],up=p.alt>0,s=ends.map(e=>glare(p.alt,p.az,e.facing));
     cells.push({m,up,s,l:Math.max(levelOf(s[0]),levelOf(s[1]))});
-    s.forEach((v,i)=>{const k=up?"l"+levelOf(v):"n",row=rows[i],last=row[row.length-1];if(last&&last.k===k)last.w++;else row.push({k,x:(m-T0)/5,w:1})});
+    s.forEach((v,i)=>{const k=up?"l"+levelOf(v):"n",row=rows[i],lastR=row[row.length-1];if(lastR&&lastR.k===k)lastR.w++;else row.push({k,x:(m-T0)/5,w:1})});
   }
   const strip=row=>row.map(r=>'<rect class="'+r.k+'" x="'+r.x+'" y="0" width="'+r.w+'" height="1"></rect>').join("");
-  $("strip-a").innerHTML=strip(rows[0]); $("strip-b").innerHTML=strip(rows[1]);
+  $("strip-a").innerHTML=strip(rows[0]);$("strip-b").innerHTML=strip(rows[1]);
   $("strip-a-label").textContent=cap(C8[ends[0].idx])+" end";
   $("strip-b-label").textContent=cap(C8[ends[1].idx])+" end";
   const lit=cells.filter(x=>x.up);
   $("s-rise").textContent=(day.rise===null?"no sunrise":hhmm(day.rise))+" and "+(day.set===null?"no sunset":hhmm(day.set));
   if(!lit.length){$("s-best").textContent="The sun is down from 05:00 to 23:00.";$("s-worst").textContent="None";return}
-  const lo=Math.min(...lit.map(x=>x.l)), hi=Math.max(...lit.map(x=>x.l));
-  const runs=L=>{const out=[];let r=null;cells.forEach(x=>{if(x.up&&x.l===L){if(r&&x.m===r.b)r.b=x.m+5;else{r={a:x.m,b:x.m+5,cells:[]};out.push(r)}r.cells.push(x)}else r=null});return out};
+  const lo=Math.min(...lit.map(x=>x.l)),hi=Math.max(...lit.map(x=>x.l));
+  const runs=Lv=>{const out=[];let r=null;cells.forEach(x=>{if(x.up&&x.l===Lv){if(r&&x.m===r.b)r.b=x.m+5;else{r={a:x.m,b:x.m+5,cells:[]};out.push(r)}r.cells.push(x)}else r=null});return out};
   const top=(rs,n)=>rs.slice().sort((p,q)=>(q.b-q.a)-(p.b-p.a)).slice(0,n).sort((p,q)=>p.a-q.a);
   const span=r=>hhmm(r.a)+" to "+hhmm(r.b);
   $("s-best").textContent=top(runs(lo),2).map(span).join(" and ")+" ("+LEVELS[lo].toLowerCase()+")";
   if(hi<2||hi===lo){$("s-worst").textContent=hi===lo?"The rating does not change in daylight.":"No period with more than slight glare.";return}
-  $("s-worst").textContent=top(runs(hi),2).map(r=>{
-    let a=0,b=0;r.cells.forEach(x=>{a=Math.max(a,x.s[0]);b=Math.max(b,x.s[1])});
-    return span(r)+" for the "+C8[ends[a>=b?0:1].idx]+" end";
-  }).join(" and ")+" ("+LEVELS[hi].toLowerCase()+")";
+  $("s-worst").textContent=top(runs(hi),2).map(r=>{let a=0,b=0;r.cells.forEach(x=>{a=Math.max(a,x.s[0]);b=Math.max(b,x.s[1])});return span(r)+" for the "+C8[ends[a>=b?0:1].idx]+" end"}).join(" and ")+" ("+LEVELS[hi].toLowerCase()+")";
 }
 function renderCourtSelect(){
   $("court").innerHTML=state.courts.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===state.activeId?" selected":"")+">"+esc(c.name)+"</option>").join("");
+}
+
+/* ---------- play the day ---------- */
+let playing=null;
+function stopPlay(){if(!playing)return;cancelAnimationFrame(playing.raf);playing=null;state.min=clampMin(state.min);$("t-play").textContent="▶ Play day"}
+function togglePlay(){
+  if(playing){stopPlay();render();return}
+  const day=dayOf(shownCourt(),state.date),a=Math.max(T0,(day.rise===null?T0:day.rise)-20),b=Math.min(T1,(day.set===null?T1:day.set)+20);
+  let m=state.min>=b-5||state.min<a?a:state.min,t0=performance.now();
+  $("t-play").textContent="❚❚ Pause";
+  const step=t=>{m+=(t-t0)/1000*75;t0=t;if(m>=b){state.min=b;stopPlay();render();return}state.min=m;render();playing.raf=requestAnimationFrame(step)};
+  playing={raf:requestAnimationFrame(step)};
 }
 
 /* ---------- court form ---------- */
@@ -523,42 +609,12 @@ function courtLink(f){return location.origin+location.pathname+"#court="+encodeU
 function fmtLL(lat,lon){return Math.abs(lat).toFixed(5)+"° "+(lat>=0?"N":"S")+", "+Math.abs(lon).toFixed(5)+"° "+(lon>=0?"E":"W")}
 function setStatus(text,err){const f=state.form;if(!f)return;f.status=text;f.err=!!err;const st=$("f-place-status");st.textContent=text;st.className="status"+(err?" err":"")}
 
-/* map */
-let map=null,outline=null,netLine=null;
-const hasKey=ESRI_KEY&&ESRI_KEY!=="PASTE_ESRI_KEY_HERE";
-function mapNote(text){const n=$("map-note");n.textContent=text;n.hidden=!text}
-function courtShape(lat,lon,b){
-  const a=b*RAD,ux=Math.sin(a),uy=Math.cos(a),px=Math.cos(a),py=-Math.sin(a);
-  const kLat=1/111320,kLon=1/(111320*Math.cos(lat*RAD));
-  const pt=(al,ac)=>[lat+(al*uy+ac*py)*kLat,lon+(al*ux+ac*px)*kLon];
-  return {poly:[pt(10,-5),pt(10,5),pt(-10,5),pt(-10,-5)],net:[pt(0,-5),pt(0,5)]};
-}
-function drawOutline(){
-  const f=state.form;if(!map||!f||!isFinite(f.lat))return;
-  const s=courtShape(f.lat,f.lon,f.bearing);outline.setLatLngs(s.poly);netLine.setLatLngs(s.net);
-}
-function initMap(){
-  if(map)return true;
-  if(typeof L==="undefined"){mapNote("The map library did not load. Check the internet connection. Then load the page again.");return false}
-  map=L.map("map",{minZoom:3,maxZoom:21,zoomSnap:0.5});
-  if(hasKey){
-    const tiles=L.tileLayer("https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token="+encodeURIComponent(ESRI_KEY),{maxNativeZoom:19,maxZoom:21,
-      attribution:'Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> | Esri, Maxar, Earthstar Geographics, GIS User Community | Search © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
-    let bad=0;tiles.on("tileerror",()=>{if(++bad===4)mapNote("The satellite image does not load. Check the map key and its referrer setting.")});
-    tiles.on("tileload",()=>{if(bad<4)mapNote("")});
-  }else mapNote("The map key is missing. Open index.html and replace PASTE_ESRI_KEY_HERE with your Esri key.");
-  outline=L.polygon([],{color:"#ffd23d",weight:2.5,fillColor:"#1f6fc2",fillOpacity:0.22,interactive:false}).addTo(map);
-  netLine=L.polyline([],{color:"#ffd23d",weight:2,dashArray:"4 5",interactive:false}).addTo(map);
-  map.on("move",()=>{const f=state.form;if(!f)return;const c=map.getCenter().wrap();f.lat=c.lat;f.lon=c.lng;drawOutline()});
-  map.on("moveend",()=>{const f=state.form;if(!f)return;if(!f.tzManual)f.tz=tzFor(f.lat,f.lon);syncForm(false);render()});
-  return true;
-}
+
 function goTo(lat,lon,zoom){
   const f=state.form;f.lat=lat;f.lon=lon;
   if(map)map.setView([lat,lon],zoom,{animate:false});
   else{if(!f.tzManual)f.tz=tzFor(lat,lon);syncForm(false);render()}
 }
-
 /* search: one request for each press of the button, max. one request each second, results stay in a cache */
 const searchCache=new Map();let lastSearch=0,searching=false;
 function showResults(list){
@@ -596,53 +652,45 @@ async function doSearch(){
   setStatus("Select a result.");showResults(res);
 }
 
+
 function openForm(mode){
-  const c=activeCourt();
-  state.form=mode==="edit"
-    ?{mode,id:c.id,name:c.name,place:"",lat:c.lat,lon:c.lon,tz:c.tz,tzManual:true,bearing:c.bearing,status:"",err:false,confirm:false}
-    :{mode,id:null,name:"",place:"",lat:c.lat,lon:c.lon,tz:c.tz,tzManual:false,bearing:c.bearing,status:"",err:false,confirm:false};
-  syncForm(true);showResults([]);
-  if(initMap()){map.invalidateSize();map.setView([c.lat,c.lon],mode==="edit"?19:15,{animate:false});drawOutline()}
+  stopPlay();
+  const c=activeCourt(),ed=mode==="edit";
+  state.form={mode,id:ed?c.id:null,name:ed?c.name:"",place:"",lat:c.lat,lon:c.lon,tz:c.tz,tzManual:ed,bearing:c.bearing,status:"",err:false,confirm:false};
+  syncForm(true);showResults([]);setInteractive(true);
+  if(map){map.invalidateSize();map.setView([c.lat,c.lon],ed?viewZoom(c.lat):15,{animate:false})}
   render();
-  $(mode==="edit"?"f-name":"f-place").focus();
+  $(ed?"f-name":"f-place").focus();
 }
-function closeForm(){state.form=null;syncForm(true);render()}
+function endForm(){state.form=null;syncForm(true);setInteractive(false);viewKey="";renderCourtSelect();render()}
 function syncForm(all){
-  const f=state.form; $("editor").hidden=!f; if(!f)return;
+  const f=state.form;$("editor").hidden=!f;if(!f)return;
   $("editor-title").textContent=f.mode==="edit"?"Edit court":"Add court";
   if(all){$("f-name").value=f.name;$("f-place").value=f.place;setStatus(f.status,f.err)}
   if(![...$("f-tz").options].some(o=>o.value===f.tz))$("f-tz").add(new Option(f.tz,f.tz));
   $("f-tz").value=f.tz;
-  $("f-bearing").value=f.bearing; $("f-bearing-num").value=f.bearing;
-  drawOutline();
+  $("f-bearing").value=f.bearing;$("f-bearing-num").value=f.bearing;
+  $("f-maphelp").hidden=!map;$("f-zoomrow").hidden=!map;
   const edit=f.mode==="edit";
-  $("f-code-wrap").hidden=!edit; if(edit)$("f-code").value=courtLink(f);
-  $("f-copy").hidden=!edit;
-  $("f-delete").hidden=!edit;
+  $("f-code-wrap").hidden=!edit;if(edit)$("f-code").value=courtLink(f);
+  $("f-copy").hidden=!edit;$("f-delete").hidden=!edit;
   $("f-delete").textContent=f.confirm?"Confirm: delete this court":"Delete";
 }
-function setBearing(v){
-  v=Math.round(+v); if(!isFinite(v))return;
-  state.form.bearing=Math.min(179,Math.max(0,v)); syncForm(false); render();
-}
+function setBearing(v){v=Math.round(+v);if(!isFinite(v))return;state.form.bearing=Math.min(179,Math.max(0,v));syncForm(false);render()}
 function submitForm(ev){
   ev.preventDefault();
-  const f=state.form; if(!f)return;
+  const f=state.form;if(!f)return;
   f.name=$("f-name").value.trim();
-  if(!(isFinite(f.lat)&&isFinite(f.lon))){setStatus("Find the court on the map first.",true);$("f-place").focus();return}
   const data={name:f.name||"My court",lat:+f.lat.toFixed(6),lon:+f.lon.toFixed(6),tz:f.tz,bearing:f.bearing};
-  if(f.mode==="edit"){Object.assign(state.courts.find(c=>c.id===f.id),data)}
-  else{
-    const id="c"+Date.now().toString(36);
-    state.courts=state.courts.filter(c=>!c.example); state.courts.push(Object.assign({id},data)); state.activeId=id;
-  }
-  save(); state.form=null; syncForm(true); renderCourtSelect(); render();
+  if(f.mode==="edit")Object.assign(state.courts.find(c=>c.id===f.id),data);
+  else{const id="c"+Date.now().toString(36);state.courts=state.courts.filter(c=>!c.example);state.courts.push(Object.assign({id},data));state.activeId=id}
+  save();endForm();
 }
 function deleteCourt(){
-  const f=state.form; if(!f.confirm){f.confirm=true;syncForm(false);return}
+  const f=state.form;if(!f.confirm){f.confirm=true;syncForm(false);return}
   state.courts=state.courts.filter(c=>c.id!==f.id);
   if(!state.courts.length)state.courts=[exampleCourt()];
-  state.activeId=state.courts[0].id; save(); state.form=null; syncForm(true); renderCourtSelect(); render();
+  state.activeId=state.courts[0].id;save();endForm();
 }
 function importFromLink(){
   if(!location.hash.startsWith("#court="))return;
@@ -657,6 +705,7 @@ function importFromLink(){
   state.activeId=id;save();
 }
 
+
 /* ---------- start ---------- */
 function start(){
   const saved=loadSaved();
@@ -665,38 +714,43 @@ function start(){
   else{state.courts=[exampleCourt()];state.activeId="example"}
   importFromLink();
   if(!state.courts.some(c=>c.id===state.activeId))state.activeId=state.courts[0].id;
-  const n=nowIn(activeCourt().tz), day=dayOf(activeCourt(),n.date);
+  const n=nowIn(activeCourt().tz),day=dayOf(activeCourt(),n.date);
   state.date=n.date;
   state.min=clampMin(n.min>=T0&&n.min<=T1&&day.rise!==null&&n.min>day.rise&&n.min<day.set?n.min:(day.rise!==null&&day.set!==null?(day.rise+day.set)/2+150:900));
   let zones=[];try{zones=Intl.supportedValuesOf("timeZone")}catch(e){}
   if(!zones.length)zones=[...new Set(CITIES.map(c=>c[4]).concat(browserTz))].sort();
   $("f-tz").innerHTML=zones.map(z=>'<option value="'+esc(z)+'">'+esc(z.replace(/_/g," "))+"</option>").join("");
   $("axis").innerHTML=[6,9,12,15,18,21].map(h=>'<span style="left:'+((h*60-T0)/(T1-T0)*100)+'%">'+pad(h)+":00</span>").join("");
-  renderCourtSelect(); syncForm(true); render();
+  initMap();renderCourtSelect();syncForm(true);render();
 
-  $("time").addEventListener("input",e=>{state.min=clampMin(+e.target.value);render()});
-  $("t-minus").addEventListener("click",()=>{state.min=clampMin(state.min-15);render()});
-  $("t-plus").addEventListener("click",()=>{state.min=clampMin(state.min+15);render()});
-  $("t-now").addEventListener("click",()=>{const n=nowIn(shownCourt().tz);state.date=n.date;state.min=clampMin(n.min);render()});
-  $("date").addEventListener("change",e=>{if(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)){state.date=e.target.value;render()}else e.target.value=state.date});
-  $("court").addEventListener("change",e=>{state.activeId=e.target.value;state.form=null;save();syncForm(true);render()});
+  const setMin=m=>{stopPlay();state.min=clampMin(m);render()};
+  $("time").addEventListener("input",e=>setMin(+e.target.value));
+  $("t-minus").addEventListener("click",()=>setMin(state.min-15));
+  $("t-plus").addEventListener("click",()=>setMin(state.min+15));
+  $("t-now").addEventListener("click",()=>{const n=nowIn(shownCourt().tz);state.date=n.date;setMin(n.min)});
+  $("t-play").addEventListener("click",togglePlay);
+  $("date").addEventListener("change",e=>{stopPlay();if(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)){state.date=e.target.value;render()}else e.target.value=state.date});
+  $("court").addEventListener("change",e=>{stopPlay();state.activeId=e.target.value;save();if(state.form)endForm();else render()});
   $("btn-add").addEventListener("click",()=>openForm("add"));
   $("btn-edit").addEventListener("click",()=>openForm("edit"));
-  $("f-cancel").addEventListener("click",closeForm);
+  $("f-cancel").addEventListener("click",endForm);
   $("f-name").addEventListener("input",e=>{state.form.name=e.target.value;if(state.form.mode==="edit")$("f-code").value=courtLink(state.form)});
   $("f-search").addEventListener("click",doSearch);
   $("f-place").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();doSearch()}});
+  $("f-zin").addEventListener("click",()=>map&&map.zoomIn(1));
+  $("f-zout").addEventListener("click",()=>map&&map.zoomOut(1));
   $("f-tz").addEventListener("change",e=>{state.form.tz=e.target.value;state.form.tzManual=true;syncForm(false);render()});
   $("f-bearing").addEventListener("input",e=>setBearing(e.target.value));
   $("f-bearing-num").addEventListener("change",e=>setBearing(e.target.value));
   $("f-delete").addEventListener("click",deleteCourt);
   $("f-copy").addEventListener("click",()=>{
-    const b=$("f-copy"), link=$("f-code").value;
+    const b=$("f-copy"),link=$("f-code").value;
     const done=()=>{b.textContent="Copied";setTimeout(()=>{b.textContent="Copy link"},1600)};
     const manual=()=>{$("f-code").focus();$("f-code").select();b.textContent="Select and copy the link"};
     try{navigator.clipboard.writeText(link).then(done,manual)}catch(e){manual()}
   });
   $("court-form").addEventListener("submit",submitForm);
+  window.addEventListener("resize",()=>{viewKey="";render()});
 }
 start();
 </script>
