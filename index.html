@@ -625,8 +625,8 @@ function renderDay(c,day,ends){
 }
 function renderCourtSelect(){
   const o=(v,t,sel)=>'<option value="'+esc(v)+'"'+(sel?" selected":"")+">"+esc(t)+"</option>",nav=state.nav,own=!nav.country;
-  $("nav-country").innerHTML=o("","My courts",own)+[...new Set(DIR_AREAS.map(a=>a.country))].map(c=>o(c,c,nav.country===c)).join("");
-  $("nav-city").innerHTML=own?o("","–",true):DIR_AREAS.filter(a=>a.country===nav.country).map(a=>o(a.city,a.city,nav.city===a.city)).join("");
+  $("nav-country").innerHTML=[...new Set(DIR_AREAS.map(a=>a.country))].sort((p,q)=>p.localeCompare(q)).map(c=>o(c,c,nav.country===c)).join("")+o("","My courts",own);
+  $("nav-city").innerHTML=own?o("","–",true):DIR_AREAS.filter(a=>a.country===nav.country).sort((p,q)=>p.city.localeCompare(q.city)).map(a=>o(a.city,a.city,nav.city===a.city)).join("");
   $("nav-city").disabled=own;
   if(own){$("court").innerHTML=state.courts.map(c=>o(c.id,c.name,c.id===state.activeId)).join("");return}
   const list=dirCache[nav.city],cur=state.form?state.form.src:activeCourt().src;
