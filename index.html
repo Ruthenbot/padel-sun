@@ -705,11 +705,34 @@ function togglePlay(){
 }
 
 /* ---------- club lists from Google Places, one list for each city, loaded when the city is selected ---------- */
+/* area of a city: centre and half side in km. "main" is the first selection of a country. "grid" divides a large area into more search cells. */
+const bx=(la,lo,km)=>{const d=km/111.32,e=d/Math.cos(la*RAD);return [+(la-d).toFixed(3),+(lo-e).toFixed(3),+(la+d).toFixed(3),+(lo+e).toFixed(3)]};
+const DE=(city,la,lo,km,x)=>Object.assign({country:"Germany",city,tz:"Europe/Berlin",box:bx(la,lo,km)},x);
+const ES=(city,la,lo,km,x)=>Object.assign({country:"Spain",city,tz:"Europe/Madrid",box:bx(la,lo,km)},x);
 const DIR_AREAS=[
-  {country:"Germany",city:"Berlin",tz:"Europe/Berlin",box:[52.33,13.08,52.68,13.77]},
+  {country:"Germany",city:"Berlin",main:true,tz:"Europe/Berlin",box:[52.33,13.08,52.68,13.77]},
+  DE("Hamburg",53.551,9.994,18),DE("Munich",48.137,11.575,18),DE("Cologne",50.938,6.960,15),DE("Frankfurt",50.110,8.682,15),
+  DE("Stuttgart",48.776,9.183,14),DE("Düsseldorf",51.227,6.773,13),DE("Leipzig",51.340,12.375,13),DE("Dortmund",51.514,7.465,12),
+  DE("Essen",51.456,7.012,11),DE("Bremen",53.079,8.802,13),DE("Dresden",51.051,13.738,13),DE("Hanover",52.376,9.739,13),
+  DE("Nuremberg",49.452,11.077,13),DE("Duisburg",51.434,6.762,10),DE("Bochum",51.482,7.216,9),DE("Wuppertal",51.256,7.151,10),
+  DE("Bielefeld",52.030,8.532,11),DE("Bonn",50.737,7.098,11),DE("Münster",51.961,7.626,11),DE("Mannheim",49.488,8.467,11),
+  DE("Karlsruhe",49.007,8.404,11),DE("Augsburg",48.371,10.898,10),DE("Wiesbaden",50.083,8.240,9),
   {country:"Malta",city:"Malta",whole:true,tz:"Europe/Malta",box:[35.78,14.17,36.09,14.60]},
-  {country:"Spain",city:"Barcelona",tz:"Europe/Madrid",box:[41.26,1.95,41.56,2.35]}
+  {country:"Spain",city:"Barcelona",grid:3,tz:"Europe/Madrid",box:[41.26,1.95,41.56,2.35]},
+  ES("Madrid",40.417,-3.703,22,{main:true,grid:3}),ES("Valencia",39.470,-0.376,15),ES("Seville",37.389,-5.984,15),ES("Zaragoza",41.649,-0.888,13),
+  ES("Málaga",36.721,-4.421,14),ES("Marbella",36.510,-4.883,12),ES("Murcia",37.992,-1.131,13),ES("Palma",39.570,2.650,13),
+  ES("Las Palmas",28.124,-15.436,12,{tz:"Atlantic/Canary"}),ES("Santa Cruz de Tenerife",28.464,-16.252,12,{tz:"Atlantic/Canary"}),
+  ES("Bilbao",43.263,-2.935,12),ES("Alicante",38.345,-0.483,12),ES("Córdoba",37.888,-4.779,11),ES("Valladolid",41.652,-4.724,11),
+  ES("Vigo",42.240,-8.720,11),ES("Gijón",43.532,-5.661,10),ES("Granada",37.177,-3.599,11),ES("A Coruña",43.362,-8.412,10),
+  ES("Vitoria-Gasteiz",42.847,-2.672,10),ES("Elche",38.267,-0.698,10),ES("Oviedo",43.361,-5.850,10),ES("Pamplona",42.813,-1.646,10),
+  ES("San Sebastián",43.318,-1.981,10),ES("Santander",43.462,-3.810,10)
 ];
+function cityFor(country){
+  const l=DIR_AREAS.filter(a=>a.country===country).sort((p,q)=>p.city.localeCompare(q.city));if(!l.length)return "";
+  let last="";try{last=(JSON.parse(localStorage.getItem("padel-sun-lastcity"))||{})[country]||""}catch(e){}
+  return (l.find(a=>a.city===last)||l.find(a=>a.main)||l[0]).city;
+}
+function rememberCity(){try{const o=JSON.parse(localStorage.getItem("padel-sun-lastcity"))||{};o[state.nav.country]=state.nav.city;localStorage.setItem("padel-sun-lastcity",JSON.stringify(o))}catch(e){}}
 const dirCache={},dirFail={},dirBusy={};
 function dirStatus(t){const n=$("dir-status");n.textContent=t;n.hidden=!t}
 function dirReady(city){
@@ -730,8 +753,9 @@ async function loadCity(city){
   dirBusy[city]=1;dirFail[city]=0;dirStatus("The club list for "+city+" loads.");renderCourtSelect();
   const seen={},list=[];
   try{
-    const [s,w,n,e]=a.box,ml=(s+n)/2,mo=(w+e)/2;
-    for(const b of [[s,w,ml,mo],[s,mo,ml,e],[ml,w,n,mo],[ml,mo,n,e]]){
+    const [s,w,n,e]=a.box,g=a.grid||2,cells=[];
+    for(let i=0;i<g;i++)for(let k=0;k<g;k++)cells.push([s+(n-s)*i/g,w+(e-w)*k/g,s+(n-s)*(i+1)/g,w+(e-w)*(k+1)/g]);
+    for(const b of cells){
       const body={textQuery:"padel",pageSize:20,locationRestriction:{rectangle:{low:{latitude:b[0],longitude:b[1]},high:{latitude:b[2],longitude:b[3]}}}};
       for(let page=0;page<3;page++){
         const j=await placesPage(body),ps=j.places||[];
@@ -905,7 +929,7 @@ function start(){
   state={courts:null,activeId:null,date:null,min:null,form:null,nav:{country:"",city:""}};
   if(saved){state.courts=saved.courts;state.activeId=saved.activeId}
   else{state.courts=[exampleCourt()];state.activeId="example"}
-  if(hasG){const first=DIR_AREAS.slice().sort((p,q)=>p.country.localeCompare(q.country)||p.city.localeCompare(q.city))[0];state.nav={country:first.country,city:first.city}}
+  if(hasG){const first=DIR_AREAS.map(a=>a.country).sort((p,q)=>p.localeCompare(q))[0];state.nav={country:first,city:cityFor(first)}}
   importFromLink();
   if(!state.courts.some(c=>c.id===state.activeId))state.activeId=state.courts[0].id;
   const n=nowIn(activeCourt().tz),day=dayOf(activeCourt(),n.date);
@@ -925,12 +949,11 @@ function start(){
   $("t-play").addEventListener("click",togglePlay);
   $("date").addEventListener("change",e=>{stopPlay();if(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)){state.date=e.target.value;render()}else e.target.value=state.date});
   $("nav-country").addEventListener("change",e=>{
-    const first=DIR_AREAS.find(a=>a.country===e.target.value);
-    state.nav={country:e.target.value,city:first?first.city:""};save();
+    state.nav={country:e.target.value,city:cityFor(e.target.value)};save();
     if(state.form)endForm();else renderCourtSelect();
-    if(first)loadCity(first.city);else dirStatus("");
+    if(state.nav.city)loadCity(state.nav.city);else dirStatus("");
   });
-  $("nav-city").addEventListener("change",e=>{state.nav.city=e.target.value;save();if(state.form)endForm();else renderCourtSelect();loadCity(e.target.value)});
+  $("nav-city").addEventListener("change",e=>{state.nav.city=e.target.value;save();rememberCity();if(state.form)endForm();else renderCourtSelect();loadCity(e.target.value)});
   const cf=$("court-filter"),cl=$("court-list");
   cf.addEventListener("focus",()=>{comboOpen=true;comboTyped=false;comboIdx=-1;cf.select();drawCombo()});
   cf.addEventListener("input",()=>{comboOpen=true;comboTyped=true;comboIdx=0;drawCombo()});
