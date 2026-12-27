@@ -59,7 +59,8 @@ figure{margin:0}
 .stagecard.editing{position:sticky;top:8px}
 .stage{position:relative;width:100%;max-width:min(100%,58vh);aspect-ratio:1;margin:0 auto}
 .stagecard .timecard{padding:10px 6px 0}
-#rot-zone{position:absolute;left:50%;top:50%;z-index:6;cursor:grab;touch-action:none;border-radius:6px;border:2px dashed transparent}
+#zone-clip{position:absolute;inset:7.547%;border-radius:50%;overflow:hidden;z-index:6;pointer-events:none}
+#rot-zone{position:absolute;left:50%;top:50%;pointer-events:auto;cursor:grab;touch-action:none;border-radius:6px;border:2px dashed transparent}
 #rot-zone:hover,#rot-zone.on{border-color:var(--sun);background:rgba(255,194,51,.14)}
 #rot-zone.on{cursor:grabbing}
 .stagecard.editing .timecard,.stagecard.editing figcaption{display:none}
@@ -198,7 +199,7 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
     <div id="light"></div>
     <svg id="dial" viewBox="-212 -212 424 424" role="img" aria-labelledby="dial-title">
       <title id="dial-title">Top view of the court with the position of the sun</title>
-      <defs><radialGradient id="halo"><stop offset="0" stop-color="#ffe08a" stop-opacity=".9"/><stop offset=".45" stop-color="#ffb020" stop-opacity=".35"/><stop offset="1" stop-color="#ffb020" stop-opacity="0"/></radialGradient></defs>
+      <defs><clipPath id="clipc"><circle r="180"></circle></clipPath><radialGradient id="halo"><stop offset="0" stop-color="#ffe08a" stop-opacity=".9"/><stop offset=".45" stop-color="#ffb020" stop-opacity=".35"/><stop offset="1" stop-color="#ffb020" stop-opacity="0"/></radialGradient></defs>
       <g class="fade"><circle class="altring" r="60"></circle><circle class="altring" r="120"></circle></g>
       <circle class="horizon" r="180"></circle>
       <text class="tip" text-anchor="middle"><tspan id="tip1" x="0" y="-160"></tspan><tspan id="tip2" x="0" y="-147"></tspan><tspan id="tip3" x="0" y="-134"></tspan></text>
@@ -219,9 +220,9 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
       </g>
       <g id="g-path" class="fade"></g>
       <g id="g-sun"></g>
-      <g id="g-labels"></g>
+      <g clip-path="url(#clipc)"><g id="g-labels"></g></g>
     </svg>
-    <div id="rot-zone" title="Drag to turn the court"></div>
+    <div id="zone-clip"><div id="rot-zone" title="Drag to turn the court"></div></div>
   </div>
   <section class="timecard">
     <div class="timehead"><h2><label for="time">Time</label> <span id="t-clock"></span></h2><button type="button" id="t-play" class="primary">▶ Play day</button></div>
@@ -254,7 +255,7 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
     <input type="range" class="plain" id="f-bearing" min="0" max="179" step="1" value="0">
     <input type="number" id="f-bearing-num" min="0" max="179" step="1" value="0" aria-label="Alignment in degrees from north">
     <span class="muted">°</span>
-    <span id="f-zoomrow" hidden><button type="button" id="f-zout" aria-label="Zoom out">−</button> <button type="button" id="f-zin" aria-label="Zoom in">+</button></span>
+    <span id="f-zoomrow" hidden><button type="button" id="f-zout" aria-label="Zoom out">−</button> <button type="button" id="f-zin" aria-label="Zoom in">+</button> <button type="button" id="f-centre">Centre</button></span>
   </div>
   <p class="note" id="stage-note" hidden></p>
   <figcaption>North is up. The ring is the horizon. The yellow line is the path of the sun on this day. Dark lines are the shadows of the players and the corner posts.<span id="attrib" hidden> Imagery: Powered by Esri. Esri, Maxar, Earthstar Geographics, GIS User Community. Search © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Map: Leaflet.</span></figcaption>
@@ -482,7 +483,7 @@ function initMap(){
   if(map)return true;
   if(typeof L==="undefined"){stageNote("The map library did not load. Check the internet connection. Then load the page again.");return false}
   if(!hasKey&&!hasG){stageNote("The satellite view is off, because the map key is missing.");return false}
-  map=L.map("map",{zoomControl:false,attributionControl:false,zoomSnap:0,zoomDelta:0.5,minZoom:3,maxZoom:22,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,touchZoom:"center",boxZoom:false,keyboard:false});
+  map=L.map("map",{zoomControl:false,attributionControl:false,zoomSnap:0,zoomDelta:0.5,minZoom:3,maxZoom:22,dragging:FINE,scrollWheelZoom:FINE,doubleClickZoom:FINE?true:"center",touchZoom:FINE?true:"center",boxZoom:false,keyboard:false});
   const esri=()=>{
     if(!hasKey)return;
     const t=L.tileLayer("https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token="+encodeURIComponent(ESRI_KEY),{maxNativeZoom:19,maxZoom:22}).addTo(map);
@@ -508,21 +509,37 @@ function initMap(){
     outline:L.polygon([],{color:"#fff",weight:2,fill:false,interactive:false}).addTo(map),
     net:L.polyline([],{color:"#fff",weight:2,dashArray:"3 5",interactive:false}).addTo(map),
     pl:PLAYERS.map(()=>L.circleMarker([0,0],{radius:4.5,color:"#0b1220",weight:1.5,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(map))};
-  map.on("move",()=>{const f=state.form;if(!f)return;const c=map.getCenter().wrap();f.lat=c.lat;f.lon=c.lng;drawCourt();placeZone()});
-  map.on("zoom",placeZone);
+  map.on("move",()=>{const f=state.form;if(!f){viewMoved();return}const c=map.getCenter().wrap();f.lat=c.lat;f.lon=c.lng;drawCourt();placeZone()});
+  map.on("zoom",viewMoved);
   map.on("moveend",()=>{const f=state.form;if(!f)return;if(!f.tzManual)f.tz=tzFor(f.lat,f.lon);syncForm(false);render()});
   $("stage").classList.add("hasmap");$("attrib").hidden=false;
   return true;
 }
-function placeZone(){
-  const z=$("rot-zone"),c=shownCourt(),W=$("stage").clientWidth;let len=124*W/424,wid=64*W/424;
-  if(map){const ppm=Math.pow(2,map.getZoom())/(156543.03392*Math.cos(c.lat*RAD));len=20*ppm;wid=10*ppm}
-  z.style.width=Math.max(wid+14,26)+"px";z.style.height=Math.max(len+14,40)+"px";
-  z.style.transform="translate(-50%,-50%) rotate("+c.bearing+"deg)";
+const FINE=!!(window.matchMedia&&matchMedia("(pointer:fine)").matches);
+function courtOffset(){
+  if(!map||state.form)return [0,0];
+  const c=activeCourt(),p=map.latLngToContainerPoint([c.lat,c.lon]),s=map.getSize();
+  return [p.x-s.x/2,p.y-s.y/2];
 }
+function placeZone(){
+  const z=$("rot-zone"),c=shownCourt(),W=$("stage").clientWidth,D=$("map").clientWidth||W*0.85;let len=124*W/424,wid=64*W/424;
+  if(map){const ppm=Math.pow(2,map.getZoom())/(156543.03392*Math.cos(c.lat*RAD));len=20*ppm;wid=10*ppm}
+  const [ox,oy]=courtOffset();
+  z.style.width=Math.min(Math.max(wid+14,26),D*0.3)+"px";z.style.height=Math.min(Math.max(len+14,40),D*0.55)+"px";
+  z.style.transform="translate(calc(-50% + "+ox.toFixed(1)+"px),calc(-50% + "+oy.toFixed(1)+"px)) rotate("+c.bearing+"deg)";
+  z.hidden=Math.hypot(ox,oy)>D/2-16;
+}
+function placeOverlay(){
+  placeZone();
+  const [ox,oy]=courtOffset(),k=424/($("stage").clientWidth||424),ux=(ox*k).toFixed(1),uy=(oy*k).toFixed(1);
+  $("g-labels").setAttribute("transform","translate("+ux+","+uy+")");
+  const b=document.querySelector("#g-sun .beam");if(b){b.setAttribute("x2",ux);b.setAttribute("y2",uy)}
+}
+let rafV=0;
+function viewMoved(){if(!rafV)rafV=requestAnimationFrame(()=>{rafV=0;placeOverlay()})}
 function setInteractive(on){
   $("stage").classList.toggle("editing",on);$("stagecard").classList.toggle("editing",on);
-  if(map)["dragging","scrollWheelZoom","doubleClickZoom"].forEach(h=>map[h][on?"enable":"disable"]());
+  if(map&&!FINE)map.dragging[on?"enable":"disable"]();
 }
 function placeView(){
   if(!map||state.form)return;
@@ -549,7 +566,7 @@ function render(){
   const c=shownCourt(),day=dayOf(c,state.date),ends=endsOf(c);
   const cur=sunPos(toUtc(state.date,state.min,c.tz),c.lat,c.lon),up=cur.alt>0;
   const sc=ends.map(e=>glare(cur.alt,cur.az,e.facing)),lv=sc.map(levelOf),worst=Math.max(lv[0],lv[1]),wi=sc[0]>=sc[1]?0:1;
-  placeView();last={cur,lv,up};drawCourt();placeZone();
+  placeView();last={cur,lv,up};drawCourt();
 
   /* light on the satellite image: warm at low sun, dark at night */
   const nf=Math.max(0,Math.min(1,(4-cur.alt)/10)),wf=Math.max(0,1-Math.abs(cur.alt-4)/12),ar=cur.az*RAD;
@@ -569,7 +586,7 @@ function render(){
     for(let i=0;i<8;i++){const t=i*45*RAD;sun+='<line class="ray" x1="'+(x+14*Math.cos(t)).toFixed(1)+'" y1="'+(y+14*Math.sin(t)).toFixed(1)+'" x2="'+(x+20*Math.cos(t)).toFixed(1)+'" y2="'+(y+20*Math.sin(t)).toFixed(1)+'"></line>'}
     sun+='<circle class="sun" r="10" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'"></circle>';
   }else sun='<text class="down" text-anchor="middle" x="0" y="152">'+(cur.alt>-6?"Twilight":"Night")+"</text>";
-  $("g-sun").innerHTML=sun;
+  $("g-sun").innerHTML=sun;placeOverlay();
 
   /* readout */
   const v=$("r-verdict");v.dataset.level=up?worst:"n";
@@ -598,10 +615,10 @@ function render(){
   $("btn-edit").hidden=!!activeCourt().example;
   $("court-name").textContent=state.form?(state.form.name||"New court"):c.name;
   $("f-bearing").value=c.bearing;$("f-bearing-num").value=c.bearing;$("f-zoomrow").hidden=!map;
-  const ed=!!state.form;
-  $("tip1").textContent=ed&&map?"Move: drag the image":"Turn the court: drag it";
-  $("tip2").textContent=!map?"":ed?"Zoom: mouse wheel, pinch, + and −":"Zoom: + and − below, or pinch";
-  $("tip3").textContent=!map?"":ed?"Turn: drag the court":"Move: use Edit or Add court";
+  const mv=map&&(!!state.form||FINE);
+  $("tip1").textContent=mv?"Move: drag the image":"Turn the court: drag it";
+  $("tip2").textContent=!map?"":FINE?"Zoom: mouse wheel or + and −":"Zoom: pinch or + and −";
+  $("tip3").textContent=!map?"":mv?"Turn: drag the court":"Move: use Edit or Add court";
 }
 function renderDay(c,day,ends){
   let pts="",hours="";
@@ -640,7 +657,7 @@ function renderCourtSelect(){
   const o=(v,t,sel)=>'<option value="'+esc(v)+'"'+(sel?" selected":"")+">"+esc(t)+"</option>",nav=state.nav,own=!nav.country;
   $("nav-country").innerHTML=[...new Set(DIR_AREAS.map(a=>a.country))].sort((p,q)=>p.localeCompare(q)).map(c=>o(c,c,nav.country===c)).join("")+o("","My courts",own);
   $("nav-city").innerHTML=own?o("","–",true):DIR_AREAS.filter(a=>a.country===nav.country).sort((p,q)=>p.city.localeCompare(q.city)).map(a=>o(a.city,a.city,nav.city===a.city)).join("");
-  $("nav-city").disabled=own;
+  $("nav-city").parentElement.hidden=own||DIR_AREAS.some(a=>a.country===nav.country&&a.whole);
   const inp=$("court-filter");
   if(own){courtItems=state.courts.map(c=>({id:c.id,text:c.name,sel:c.id===state.activeId}));inp.placeholder="Type to filter"}
   else{
@@ -690,6 +707,7 @@ function togglePlay(){
 /* ---------- club lists from Google Places, one list for each city, loaded when the city is selected ---------- */
 const DIR_AREAS=[
   {country:"Germany",city:"Berlin",tz:"Europe/Berlin",box:[52.33,13.08,52.68,13.77]},
+  {country:"Malta",city:"Malta",whole:true,tz:"Europe/Malta",box:[35.78,14.17,36.09,14.60]},
   {country:"Spain",city:"Barcelona",tz:"Europe/Madrid",box:[41.26,1.95,41.56,2.35]}
 ];
 const dirCache={},dirFail={},dirBusy={};
@@ -946,7 +964,9 @@ function start(){
   });
   $("court-form").addEventListener("submit",submitForm);
   const zone=$("rot-zone");let rot=null;
-  const ang=e=>{const r=$("stage").getBoundingClientRect();return Math.atan2(e.clientX-(r.left+r.width/2),-(e.clientY-(r.top+r.height/2)))/RAD};
+  const ang=e=>{const r=$("stage").getBoundingClientRect(),o=courtOffset();return Math.atan2(e.clientX-(r.left+r.width/2+o[0]),-(e.clientY-(r.top+r.height/2+o[1])))/RAD};
+  zone.addEventListener("wheel",e=>{if(!map||!FINE)return;e.preventDefault();map.setZoomAround(map.mouseEventToContainerPoint(e),map.getZoom()+(e.deltaY<0?0.5:-0.5),{animate:false})},{passive:false});
+  $("f-centre").addEventListener("click",()=>{if(state.form||!map)return;viewKey="";render()});
   zone.addEventListener("pointerdown",e=>{e.preventDefault();stopPlay();rot={a:ang(e),b:shownCourt().bearing};zone.classList.add("on");try{zone.setPointerCapture(e.pointerId)}catch(x){}});
   zone.addEventListener("pointermove",e=>{if(rot)setBearing(norm(rot.b+ang(e)-rot.a)%180)});
   const rotEnd=()=>{rot=null;zone.classList.remove("on")};
