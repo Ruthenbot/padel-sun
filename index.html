@@ -31,12 +31,34 @@ select,input[type=text],input[type=date],input[type=number]{border:1px solid var
 .brand h1{font-size:52px;line-height:.9;font-weight:700;letter-spacing:.02em;text-transform:uppercase}
 .brand h1 span{color:var(--sun);text-shadow:0 0 26px rgba(255,194,51,.55)}
 .brand p{margin:6px 0 0;color:var(--muted)}
-.courtbar{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.courtbar{display:grid;grid-template-columns:112px 150px 230px 60px auto;gap:8px;align-items:end}
+.courtbar>*{grid-row:1;min-width:0}
+.c-country{grid-column:1}.c-city{grid-column:2}.c-court{grid-column:3}
+.courtbar.nocity .c-court{grid-column:2/4}
+#btn-edit{grid-column:4;padding:8px 6px}
+#btn-add{grid-column:5;white-space:nowrap}
+@media (max-width:820px){
+  .courtbar{grid-template-columns:1fr 1fr;width:100%}
+  .courtbar .c-country{grid-column:1;grid-row:1}
+  .courtbar .c-city{grid-column:2;grid-row:1}
+  .courtbar.nocity .c-country{grid-column:1/3}
+  .courtbar .c-court,.courtbar.nocity .c-court{grid-column:1/3;grid-row:2}
+  .courtbar #btn-edit{grid-column:1;grid-row:3}
+  .courtbar #btn-add{grid-column:2;grid-row:3}
+}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 6px 10px}
+.chip{padding:4px 11px;border-radius:999px;font-size:13px}
+.chip.on{background:var(--sun);border-color:var(--sun);color:#10151f}
+.chip.add{border-style:dashed;font-weight:400;color:var(--muted)}
+.check{display:flex;gap:8px;align-items:center;font-size:14px}
+#court-list li.dim{color:var(--muted)}
+#strip-c{background:var(--night)}
+#r-weather{font-size:14px;margin:-4px 0 10px;min-height:1.45em}
 .sel{display:flex;flex-direction:column;gap:2px;min-width:0}
 .sel span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
-.sel select{max-width:min(44vw,230px);font-weight:400}
+.sel select,.sel input{width:100%;max-width:none;font-weight:400}
 .combo{position:relative}
-#court-filter{width:min(62vw,250px)}
+#court-filter{width:100%}
 #court-list{position:absolute;z-index:30;top:calc(100% + 4px);left:0;width:max(100%,270px);max-width:calc(100vw - 32px);max-height:320px;overflow:auto;margin:0;padding:4px;list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.55)}
 #court-list li{padding:7px 10px;border-radius:6px;cursor:pointer;font-size:15px}
 #court-list li.hi,#court-list li:hover{background:var(--raise)}
@@ -49,7 +71,7 @@ select,input[type=text],input[type=date],input[type=number]{border:1px solid var
 .alignbar input[type=number]{width:72px}
 .alignbar button{padding:6px 12px}
 .courtbar label{font-weight:600}
-.courtbar select{max-width:min(60vw,280px)}
+.courtbar select{max-width:100%}
 .grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 @media (min-width:900px){.grid{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);align-items:start}.stagecard{position:sticky;top:16px}}
 .panel{display:flex;flex-direction:column;gap:16px;min-width:0}
@@ -129,7 +151,7 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
 .clock{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:flex-end}
 #r-time{font:700 96px/0.82 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.01em}
 #r-date{font-weight:600;padding-bottom:4px}
-.gauges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.gauges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
 .gauge{background:var(--raise);border-radius:10px;padding:8px 10px;min-width:0}
 .gauge span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .gauge b{font:600 24px/1.1 var(--display);font-variant-numeric:tabular-nums}
@@ -180,9 +202,9 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
     <p>See which end of the court looks into the sun.</p>
   </div>
   <div class="courtbar">
-    <label class="sel"><span>Country</span><select id="nav-country"></select></label>
-    <label class="sel"><span>City</span><select id="nav-city"></select></label>
-    <div class="sel"><label for="court-filter"><span>Court</span></label><div class="combo"><input type="text" id="court-filter" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="court-list" aria-autocomplete="list"><ul id="court-list" role="listbox" hidden></ul></div></div>
+    <label class="sel c-country"><span>Country</span><select id="nav-country"></select></label>
+    <label class="sel c-city"><span>City</span><select id="nav-city"></select></label>
+    <div class="sel c-court"><label for="court-filter"><span>Court</span></label><div class="combo"><input type="text" id="court-filter" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="court-list" aria-autocomplete="list"><ul id="court-list" role="listbox" hidden></ul></div></div>
     <button type="button" id="btn-edit">Edit</button>
     <button type="button" id="btn-add" class="primary">Add court</button>
   </div>
@@ -193,6 +215,7 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
 <main class="grid">
 <figure class="card stagecard" id="stagecard">
   <h2 id="court-name"></h2>
+  <div id="club-courts" class="chips" hidden></div>
   <div class="stage" id="stage">
     <div class="disc"></div>
     <div id="map"></div>
@@ -232,7 +255,9 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
       <svg class="strip" id="strip-a" viewBox="0 0 216 1" preserveAspectRatio="none" aria-hidden="true"></svg>
       <span class="strip-label" id="strip-b-label"></span>
       <svg class="strip" id="strip-b" viewBox="0 0 216 1" preserveAspectRatio="none" aria-hidden="true"></svg>
-      <div class="axis" id="axis"></div>
+      <span class="strip-label" id="strip-c-label">Cloud forecast</span>
+    <svg class="strip" id="strip-c" viewBox="0 0 216 1" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="axis" id="axis"></div>
       <div id="playhead"><i id="sundot"></i></div>
       <input type="range" id="time" min="300" max="1380" step="5" value="720" aria-describedby="r-time">
     </div>
@@ -282,6 +307,7 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
       <span class="lab">Position and alignment</span>
       <span class="hint" id="f-maphelp">Drag the satellite image until the yellow outline is on the court. Drag the outline with the mouse to turn it, or use the slider below the image.</span>
     </div>
+    <label class="check"><input type="checkbox" id="f-indoor"> Indoor or covered court (the sun has no effect)</label>
     <div class="field">
       <label for="f-tz">Time zone of the court</label>
       <select id="f-tz"></select>
@@ -303,11 +329,13 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
 
 <section class="card">
   <div id="r-verdict" data-level="n"></div>
+  <div id="r-weather" class="muted"></div>
   <div class="clock"><div id="r-time">--:--</div><span id="r-date"></span></div>
   <div class="gauges">
     <div class="gauge"><span>Sun direction</span><b id="g-az">–</b></div>
     <div class="gauge"><span>Sun height</span><b id="g-alt">–</b></div>
     <div class="gauge"><span>Shadow of 1 m</span><b id="g-sh">–</b></div>
+    <div class="gauge"><span>Cloud forecast</span><b id="g-cl">–</b></div>
   </div>
   <div class="ends">
     <div class="end" id="end-a"><span class="verdict"></span><span class="name"></span><span class="detail"></span></div>
@@ -326,7 +354,7 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
 </div>
 </main>
 
-<p class="foot">The rating assumes a clear sky. It uses the direction in which players look across the net and the height of the sun. Roofs, trees and buildings are not part of the calculation. Shadows are for a player of 1.8 m and corner posts of 4 m.</p>
+<p class="foot">The rating assumes a clear sky. It uses the direction in which players look across the net and the height of the sun. Roofs, trees and buildings are not part of the calculation. Shadows are for a player of 1.8 m and corner posts of 4 m. Court outlines: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. Cloud forecast: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.</p>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/tz-lookup@6.1.25/tz.js"></script>
@@ -445,7 +473,7 @@ function save(){try{localStorage.setItem(LS_KEY,JSON.stringify({courts:state.cou
 const activeCourt=()=>state.courts.find(c=>c.id===state.activeId)||state.courts[0];
 function shownCourt(){
   const f=state.form;
-  if(f&&isFinite(f.lat)&&isFinite(f.lon))return {name:f.name,lat:f.lat,lon:f.lon,tz:f.tz,bearing:f.bearing};
+  if(f&&isFinite(f.lat)&&isFinite(f.lon))return {name:f.name,lat:f.lat,lon:f.lon,tz:f.tz,bearing:f.bearing,indoor:!!f.indoor};
   return activeCourt();
 }
 const clampMin=m=>Math.min(T1,Math.max(T0,Math.round(m/5)*5));
@@ -565,7 +593,7 @@ let dayKey="";
 function render(){
   const c=shownCourt(),day=dayOf(c,state.date),ends=endsOf(c);
   const cur=sunPos(toUtc(state.date,state.min,c.tz),c.lat,c.lon),up=cur.alt>0;
-  const sc=ends.map(e=>glare(cur.alt,cur.az,e.facing)),lv=sc.map(levelOf),worst=Math.max(lv[0],lv[1]),wi=sc[0]>=sc[1]?0:1;
+  const sc=ends.map(e=>c.indoor?0:glare(cur.alt,cur.az,e.facing)),lv=sc.map(levelOf),worst=Math.max(lv[0],lv[1]),wi=sc[0]>=sc[1]?0:1;
   placeView();last={cur,lv,up};drawCourt();
 
   /* light on the satellite image: warm at low sun, dark at night */
@@ -592,6 +620,11 @@ function render(){
   const v=$("r-verdict");v.dataset.level=up?worst:"n";
   v.textContent=!up?(cur.alt>-6?"Twilight. No sun glare.":"Night. No sun glare."):worst===0?"No glare at this time.":worst===3?"The "+C8[ends[wi].idx]+" end looks into the sun.":LEVELS[worst]+" at the "+C8[ends[wi].idx]+" end.";
   $("r-time").textContent=hhmm(state.min);$("t-clock").textContent=hhmm(state.min);
+  if(c.indoor){v.dataset.level="n";v.textContent="Indoor court. The sun has no effect."}
+  if(!state.form)loadWeather(c);
+  const cl=state.form||c.indoor?null:cloudAt(c,state.date,state.min),wo=wx[wxKey(c)];
+  $("g-cl").textContent=cl===null?"–":Math.round(cl)+" %";
+  $("r-weather").textContent=state.form||c.indoor?"":cl===null?(!wo?"The cloud forecast loads.":wo.fail?"The cloud forecast did not load.":"No cloud forecast for this date."):"Forecast: "+Math.round(cl)+" % cloud. "+(cl>=75?(up&&worst>0?"Glare is not probable.":"Mostly cloudy."):cl>=35?"Sun and clouds.":"Clear sky.");
   $("r-date").textContent=niceDate(state.date)+" · "+c.tz.replace(/_/g," ");
   $("g-az").textContent=up?Math.round(cur.az)+"° "+C16[Math.round(cur.az/22.5)%16]:"–";
   $("g-alt").textContent=Math.round(cur.alt)+"°";
@@ -605,7 +638,7 @@ function render(){
   });
 
   /* timeline */
-  const dk=day.key+"|"+ends[0].bearing;
+  const dk=day.key+"|"+ends[0].bearing+"|"+(c.indoor?1:0)+"|"+wxStamp;
   if(dk!==dayKey){dayKey=dk;renderDay(c,day,ends)}
   $("time").value=Math.round(state.min/5)*5;$("date").value=state.date;
   $("playhead").style.left=((state.min-T0)/(T1-T0)*100)+"%";
@@ -613,7 +646,7 @@ function render(){
 
   $("example-note").hidden=!(activeCourt().example&&!state.form);
   $("btn-edit").hidden=!!activeCourt().example;
-  $("court-name").textContent=state.form?(state.form.name||"New court"):c.name;
+  $("court-name").textContent=state.form?(state.form.name||"New court"):(c.club||c.name);drawChips();
   $("f-bearing").value=c.bearing;$("f-bearing-num").value=c.bearing;$("f-zoomrow").hidden=!map;
   const mv=map&&(!!state.form||FINE);
   $("tip1").textContent=mv?"Move: drag the image":"Turn the court: drag it";
@@ -621,6 +654,7 @@ function render(){
   $("tip3").textContent=!map?"":mv?"Turn: drag the court":"Move: use Edit or Add court";
 }
 function renderDay(c,day,ends){
+  drawCloudStrip(c);
   let pts="",hours="";
   day.s.forEach(p=>{if(p.alt>0){const [x,y]=polar(p.az,p.alt,180);pts+=x.toFixed(1)+","+y.toFixed(1)+" "}});
   for(let h=0;h<24;h++){
@@ -634,7 +668,7 @@ function renderDay(c,day,ends){
   $("curve-line").setAttribute("d",d);$("curve-area").setAttribute("d",d+"L216 44L0 44Z");
   const rows=[[],[]],cells=[];
   for(let m=T0;m<T1;m+=5){
-    const p=day.s[m/5],up=p.alt>0,s=ends.map(e=>glare(p.alt,p.az,e.facing));
+    const p=day.s[m/5],up=p.alt>0,s=ends.map(e=>c.indoor?0:glare(p.alt,p.az,e.facing));
     cells.push({m,up,s,l:Math.max(levelOf(s[0]),levelOf(s[1]))});
     s.forEach((v,i)=>{const k=up?"l"+levelOf(v):"n",row=rows[i],lastR=row[row.length-1];if(lastR&&lastR.k===k)lastR.w++;else row.push({k,x:(m-T0)/5,w:1})});
   }
@@ -657,12 +691,12 @@ function renderCourtSelect(){
   const o=(v,t,sel)=>'<option value="'+esc(v)+'"'+(sel?" selected":"")+">"+esc(t)+"</option>",nav=state.nav,own=!nav.country;
   $("nav-country").innerHTML=[...new Set(DIR_AREAS.map(a=>a.country))].sort((p,q)=>p.localeCompare(q)).map(c=>o(c,c,nav.country===c)).join("")+o("","My courts",own);
   $("nav-city").innerHTML=own?o("","–",true):DIR_AREAS.filter(a=>a.country===nav.country).sort((p,q)=>p.city.localeCompare(q.city)).map(a=>o(a.city,a.city,nav.city===a.city)).join("");
-  $("nav-city").parentElement.hidden=own||DIR_AREAS.some(a=>a.country===nav.country&&a.whole);
+  const noCity=own||DIR_AREAS.some(a=>a.country===nav.country&&a.whole);$("nav-city").parentElement.hidden=noCity;$("nav-city").closest(".courtbar").classList.toggle("nocity",noCity);
   const inp=$("court-filter");
   if(own){courtItems=state.courts.map(c=>({id:c.id,text:c.name,sel:c.id===state.activeId}));inp.placeholder="Type to filter"}
   else{
     const list=dirCache[nav.city],cur=state.form?state.form.src:activeCourt().src;
-    courtItems=(list||[]).map(d=>({id:d.id,text:(state.courts.some(c=>c.src===d.id)?"✓ ":"")+d.name,sel:d.id===cur}));
+    courtItems=(list||[]).map(d=>{const cs=state.courts.filter(c=>c.src===d.id),ind=cs.length>0&&cs.every(c=>c.indoor);return {id:d.id,text:(cs.length?"✓ ":"")+d.name+(ind?" (indoor)":""),sel:d.id===cur,ind}}).sort((p,q)=>p.ind-q.ind);
     inp.placeholder=!list?(dirFail[nav.city]?"List did not load":"List loads…"):"Select or type a club ("+list.length+")";
   }
   if(document.activeElement!==inp){const s=courtItems.find(x=>x.sel);inp.value=s?s.text:""}
@@ -676,20 +710,18 @@ function drawCombo(){
   ul.hidden=!comboOpen;inp.setAttribute("aria-expanded",comboOpen?"true":"false");
   if(!comboOpen)return;
   const items=comboMatches();if(comboIdx>=items.length)comboIdx=items.length-1;
-  ul.innerHTML=items.length?items.map((x,i)=>'<li role="option" data-id="'+esc(x.id)+'" class="'+(x.sel?"sel ":"")+(i===comboIdx?"hi":"")+'">'+esc(x.text)+"</li>").join(""):'<li class="none">'+(courtItems.length?"No name contains this text.":"The list is empty.")+"</li>";
+  ul.innerHTML=items.length?items.map((x,i)=>'<li role="option" data-id="'+esc(x.id)+'" class="'+(x.ind?"dim ":"")+(x.sel?"sel ":"")+(i===comboIdx?"hi":"")+'">'+esc(x.text)+"</li>").join(""):'<li class="none">'+(courtItems.length?"No name contains this text.":"The list is empty.")+"</li>";
   const hi=ul.querySelector(".hi");if(hi)hi.scrollIntoView({block:"nearest"});
 }
 function pickCourt(v){
   stopPlay();comboOpen=false;$("court-filter").blur();
   if(state.nav.country){
-    const d=(dirCache[state.nav.city]||[]).find(c=>c.id===v);if(!d){renderCourtSelect();return}
-    const own=state.courts.find(c=>c.src===d.id);
-    if(!own){openFromDirectory(d);return}
-    state.activeId=own.id;save();if(state.form)endForm();else{renderCourtSelect();render()}
+    const d=(dirCache[state.nav.city]||[]).find(c=>c.id===v);
+    if(d)pickClub(d);else renderCourtSelect();
     return;
   }
-  if(!state.courts.some(c=>c.id===v)){renderCourtSelect();return}
-  state.activeId=v;save();if(state.form)endForm();else{renderCourtSelect();render()}
+  const c=state.courts.find(c=>c.id===v);
+  if(c)activate(c);else renderCourtSelect();
 }
 
 /* ---------- play the day ---------- */
@@ -736,7 +768,7 @@ function rememberCity(){try{const o=JSON.parse(localStorage.getItem("padel-sun-l
 const dirCache={},dirFail={},dirBusy={};
 function dirStatus(t){const n=$("dir-status");n.textContent=t;n.hidden=!t}
 function dirReady(city){
-  dirStatus(dirCache[city].length+" padel clubs in "+city+". Select a club to put the outline on its court. A check mark shows a club with a saved court. Club data: Google Maps.");
+  dirStatus(dirCache[city].length+" padel clubs in "+city+". A check mark (✓) shows a club with a saved court. Club data: Google Maps. Court outlines: OpenStreetMap.");
   renderCourtSelect();
 }
 async function placesPage(body){
@@ -774,12 +806,108 @@ async function loadCity(city){
   try{localStorage.setItem(key,JSON.stringify({t:Date.now(),courts:dirCache[city]}))}catch(e){}
   if(state.nav.city===city)dirReady(city);
 }
-function openFromDirectory(d){
+function openFromDirectory(d,msg){
   stopPlay();
-  state.form={mode:"add",id:null,src:d.id,name:d.name,place:"",lat:d.lat,lon:d.lon,tz:d.tz,tzManual:false,bearing:activeCourt().bearing,status:"Drag the image until the yellow outline is on a court. Then turn the outline and save.",err:false,confirm:false};
+  state.form={mode:"add",id:null,src:d.id,club:d.name,name:d.name,place:"",lat:d.lat,lon:d.lon,tz:d.tz,tzManual:false,bearing:activeCourt().bearing,indoor:false,status:msg||"Drag the image until the yellow outline is on a court. Then turn the outline and save.",err:false,confirm:false};
   syncForm(true);showResults([]);setInteractive(true);
   if(map){map.invalidateSize();map.setView([d.lat,d.lon],18.5,{animate:false})}
   renderCourtSelect();render();
+}
+
+/* ---------- court outlines from OpenStreetMap: the alignment sets itself ---------- */
+const AXIS=["N–S","NE–SW","E–W","SE–NW"],osmNone={};let autoBusy=false;
+function distM(a,b){return Math.hypot((a[1]-b[1])*111320*Math.cos(a[0]*RAD),(a[0]-b[0])*111320)}
+async function osmCourts(lat,lon){
+  const q='[out:json][timeout:20];way["leisure"="pitch"]["sport"~"padel"](around:300,'+lat.toFixed(5)+","+lon.toFixed(5)+");out tags geom;";
+  for(const url of ["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"]){
+    try{
+      const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q)});
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      const out=[];
+      ((await r.json()).elements||[]).forEach(e=>{
+        const g=e.geometry,t=e.tags||{};if(e.type!=="way"||!g||g.length<4)return;
+        const n=g.length-1;let best=0,brg=0,la=0,lo=0;
+        for(let i=0;i<n;i++){const a=[g[i].lat,g[i].lon],b=[g[i+1].lat,g[i+1].lon],d=distM(a,b);la+=a[0];lo+=a[1];if(d>best){best=d;brg=Math.atan2((b[1]-a[1])*Math.cos(a[0]*RAD),b[0]-a[0])/RAD}}
+        if(best<14||best>27)return;
+        out.push({lat:la/n,lon:lo/n,bearing:Math.round(norm(brg))%180,indoor:t.indoor==="yes"||t.covered==="yes"||!!t.building});
+      });
+      return out;
+    }catch(e){}
+  }
+  return null;
+}
+function courtGroups(list){
+  const g={};list.forEach(p=>{const k=(p.indoor?"i":"o")+Math.round(p.bearing/10)*10%180;(g[k]=g[k]||[]).push(p)});
+  return Object.values(g).map(l=>{
+    const m=[l.reduce((s,p)=>s+p.lat,0)/l.length,l.reduce((s,p)=>s+p.lon,0)/l.length];
+    const pick=l.slice().sort((a,b)=>distM([a.lat,a.lon],m)-distM([b.lat,b.lon],m))[0];
+    return {lat:pick.lat,lon:pick.lon,bearing:pick.bearing,indoor:pick.indoor,n:l.length};
+  }).sort((a,b)=>(a.indoor-b.indoor)||b.n-a.n);
+}
+function activate(c){stopPlay();state.activeId=c.id;save();endForm()}
+async function pickClub(d){
+  const have=state.courts.filter(c=>c.src===d.id);
+  if(have.length){activate(have.find(c=>!c.indoor)||have[0]);return}
+  if(autoBusy)return;
+  if(osmNone[d.id]){openFromDirectory(d);return}
+  autoBusy=true;dirStatus("The page looks for the court outlines of "+d.name+".");
+  const found=await osmCourts(d.lat,d.lon);autoBusy=false;
+  if(!found||!found.length){
+    if(found)osmNone[d.id]=1;
+    dirStatus(found?"OpenStreetMap has no court outline for "+d.name+".":"The court outlines did not load.");
+    openFromDirectory(d,"No automatic alignment for this club. Drag the image until the yellow outline is on a court. Then turn the outline and save.");return;
+  }
+  const base=Date.now().toString(36);
+  state.courts=state.courts.filter(c=>!c.example);
+  const made=courtGroups(found).map((g,i)=>{
+    const label=(g.indoor?"Indoor · ":"")+AXIS[Math.round(g.bearing/45)%4]+" "+g.bearing+"°"+(g.n>1?" · "+g.n+" courts":"");
+    const c={id:"c"+base+i,src:d.id,club:d.name,label,name:d.name+" · "+label,lat:+g.lat.toFixed(6),lon:+g.lon.toFixed(6),tz:d.tz,bearing:g.bearing,auto:true};
+    if(g.indoor)c.indoor=true;state.courts.push(c);return c;
+  });
+  activate(made[0]);
+  dirStatus("The alignment of "+d.name+" comes from OpenStreetMap court outlines. Compare the outline with the image. Drag the court to correct it.");
+}
+/* more than one court for each club */
+const clubKey=c=>c.src||c.grp||c.id;
+function drawChips(){
+  const el=$("club-courts"),a=activeCourt();
+  if(state.form||a.example){el.hidden=true;return}
+  const k=clubKey(a),l=state.courts.filter(c=>clubKey(c)===k);
+  el.hidden=false;
+  el.innerHTML=(l.length>1||a.label?l.map(c=>'<button type="button" class="chip'+(c.id===a.id?" on":"")+'" data-id="'+esc(c.id)+'">'+esc(c.label||c.name)+"</button>").join(""):"")+'<button type="button" class="chip add" data-id="+">+ Court of this club</button>';
+}
+function addClubCourt(){
+  const a=activeCourt();stopPlay();
+  a.club=a.club||a.name;if(!a.src&&!a.grp)a.grp=a.id;if(!a.label)a.label="Court 1";save();
+  const k=clubKey(a),n=state.courts.filter(c=>clubKey(c)===k).length+1;
+  state.form={mode:"add",id:null,src:a.src,grp:a.grp,club:a.club,name:a.club+" · Court "+n,place:"",lat:a.lat,lon:a.lon,tz:a.tz,tzManual:true,bearing:a.bearing,indoor:false,status:"Drag the image until the yellow outline is on the other court. Then turn the outline and save.",err:false,confirm:false};
+  syncForm(true);showResults([]);setInteractive(true);
+  if(map){map.invalidateSize();map.setView([a.lat,a.lon],viewZoom(a.lat)-0.7,{animate:false})}
+  renderCourtSelect();render();
+}
+
+/* ---------- weather: cloud forecast from Open-Meteo ---------- */
+const wx={},wxBusy={};let wxStamp=0;
+const wxKey=c=>c.lat.toFixed(2)+","+c.lon.toFixed(2)+"|"+c.tz;
+function loadWeather(c){
+  const k=wxKey(c),o=wx[k];if(wxBusy[k]||(o&&Date.now()-o.t<36e5))return;wxBusy[k]=1;
+  fetch("https://api.open-meteo.com/v1/forecast?latitude="+c.lat.toFixed(2)+"&longitude="+c.lon.toFixed(2)+"&hourly=cloud_cover&forecast_days=16&timezone="+encodeURIComponent(c.tz))
+    .then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})
+    .then(j=>{const m={};j.hourly.time.forEach((t,i)=>{m[t.slice(0,13)]=j.hourly.cloud_cover[i]});wx[k]={m,t:Date.now()}})
+    .catch(()=>{wx[k]={m:{},t:Date.now(),fail:1}})
+    .then(()=>{wxBusy[k]=0;wxStamp++;render()});
+}
+function cloudAt(c,dateStr,min){
+  const w=wx[wxKey(c)];if(!w)return null;
+  const hr=Math.min(23,Math.floor(min/60)),a=w.m[dateStr+"T"+pad(hr)],b=w.m[dateStr+"T"+pad(Math.min(23,hr+1))];
+  if(a===undefined||a===null)return null;
+  return b===undefined||b===null?a:a+(b-a)*(min-hr*60)/60;
+}
+function drawCloudStrip(c){
+  const w=wx[wxKey(c)];let s="",any=false;
+  for(let hr=5;hr<23;hr++){const v=w&&w.m[state.date+"T"+pad(hr)];if(v===undefined||v===null)continue;any=true;
+    s+='<rect x="'+((hr*60-T0)/5)+'" y="0" width="12" height="1" fill="#c9d6ee" fill-opacity="'+(0.06+0.85*v/100).toFixed(2)+'"></rect>'}
+  $("strip-c").innerHTML=s;$("strip-c-label").textContent=any?"Cloud forecast (bright = clouds)":"Cloud forecast: no data for this date";
 }
 
 /* ---------- court form ---------- */
@@ -870,7 +998,7 @@ async function doSearch(){
 function openForm(mode){
   stopPlay();
   const c=activeCourt(),ed=mode==="edit";
-  state.form={mode,id:ed?c.id:null,name:ed?c.name:"",place:"",lat:c.lat,lon:c.lon,tz:c.tz,tzManual:ed,bearing:c.bearing,status:"",err:false,confirm:false};
+  state.form={mode,id:ed?c.id:null,name:ed?c.name:"",place:"",lat:c.lat,lon:c.lon,tz:c.tz,tzManual:ed,bearing:c.bearing,indoor:ed&&!!c.indoor,club:ed?c.club:undefined,status:"",err:false,confirm:false};
   syncForm(true);showResults([]);setInteractive(true);
   if(map){map.invalidateSize();map.setView([c.lat,c.lon],ed?viewZoom(c.lat):15,{animate:false})}
   render();
@@ -880,7 +1008,7 @@ function endForm(){state.form=null;syncForm(true);setInteractive(false);viewKey=
 function syncForm(all){
   const f=state.form;$("editor").hidden=!f;if(!f)return;
   $("editor-title").textContent=f.mode==="edit"?"Edit court":"Add court";
-  if(all){$("f-name").value=f.name;$("f-place").value=f.place;setStatus(f.status,f.err)}
+  if(all){$("f-name").value=f.name;$("f-place").value=f.place;$("f-indoor").checked=!!f.indoor;setStatus(f.status,f.err)}
   if(![...$("f-tz").options].some(o=>o.value===f.tz))$("f-tz").add(new Option(f.tz,f.tz));
   $("f-tz").value=f.tz;
   $("f-maphelp").hidden=!map;
@@ -898,7 +1026,7 @@ function submitForm(ev){
   ev.preventDefault();
   const f=state.form;if(!f)return;
   f.name=$("f-name").value.trim();
-  const data={name:f.name||"My court",lat:+f.lat.toFixed(6),lon:+f.lon.toFixed(6),tz:f.tz,bearing:f.bearing};if(f.src)data.src=f.src;
+  const data={name:f.name||"My court",lat:+f.lat.toFixed(6),lon:+f.lon.toFixed(6),tz:f.tz,bearing:f.bearing};if(f.src)data.src=f.src;if(f.grp)data.grp=f.grp;data.indoor=!!f.indoor;if(f.club){data.club=f.club;data.label=data.name===f.club?undefined:data.name.indexOf(f.club+" · ")===0?data.name.slice(f.club.length+3):data.name}
   if(f.mode==="edit")Object.assign(state.courts.find(c=>c.id===f.id),data);
   else{const id="c"+Date.now().toString(36);state.courts=state.courts.filter(c=>!c.example);state.courts.push(Object.assign({id},data));state.activeId=id}
   save();endForm();
@@ -951,7 +1079,7 @@ function start(){
   $("nav-country").addEventListener("change",e=>{
     state.nav={country:e.target.value,city:cityFor(e.target.value)};save();
     if(state.form)endForm();else renderCourtSelect();
-    if(state.nav.city)loadCity(state.nav.city);else dirStatus("");
+    if(state.nav.city)loadCity(state.nav.city);else dirStatus("Your saved courts: "+state.courts.filter(c=>!c.example).length+".");
   });
   $("nav-city").addEventListener("change",e=>{state.nav.city=e.target.value;save();rememberCity();if(state.form)endForm();else renderCourtSelect();loadCity(e.target.value)});
   const cf=$("court-filter"),cl=$("court-list");
@@ -985,6 +1113,8 @@ function start(){
     const manual=()=>{$("f-code").focus();$("f-code").select();b.textContent="Select and copy the link"};
     try{navigator.clipboard.writeText(link).then(done,manual)}catch(e){manual()}
   });
+  $("club-courts").addEventListener("click",e=>{const b=e.target.closest("button[data-id]");if(!b)return;if(b.dataset.id==="+")addClubCourt();else{const c=state.courts.find(x=>x.id===b.dataset.id);if(c)activate(c)}});
+  $("f-indoor").addEventListener("change",e=>{state.form.indoor=e.target.checked;render()});
   $("court-form").addEventListener("submit",submitForm);
   const zone=$("rot-zone");let rot=null;
   const ang=e=>{const r=$("stage").getBoundingClientRect(),o=courtOffset();return Math.atan2(e.clientX-(r.left+r.width/2+o[0]),-(e.clientY-(r.top+r.height/2+o[1])))/RAD};
