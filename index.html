@@ -50,7 +50,10 @@ figure{margin:0}
 /* stage */
 .stagecard{padding:12px;background:radial-gradient(circle at 50% 44%,#16264a 0%,var(--surface) 72%);z-index:4}
 .stagecard.editing{position:sticky;top:8px}
-.stage{position:relative;width:100%;max-width:min(100%,70vh);aspect-ratio:1;margin:0 auto}
+.stage{position:relative;width:100%;max-width:min(100%,58vh);aspect-ratio:1;margin:0 auto}
+.stagecard .timecard{padding:10px 6px 0}
+.stagecard.editing .timecard,.stagecard.editing figcaption{display:none}
+#t-clock{color:var(--sun);font-variant-numeric:tabular-nums;margin-left:6px}
 .disc,#map,#light{position:absolute;inset:7.547%;border-radius:50%;overflow:hidden}
 .disc{background:radial-gradient(circle,#1d3058 0%,#0b1322 100%)}
 #map{z-index:1}
@@ -207,6 +210,32 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
       <g id="g-labels"></g>
     </svg>
   </div>
+  <section class="timecard">
+    <div class="timehead"><h2><label for="time">Time</label> <span id="t-clock"></span></h2><button type="button" id="t-play" class="primary">▶ Play day</button></div>
+    <div class="track">
+      <svg id="curve" viewBox="0 0 216 50" preserveAspectRatio="none" aria-hidden="true"><path id="curve-area"></path><line class="hz" x1="0" x2="216" y1="44" y2="44"></line><path id="curve-line"></path></svg>
+      <span class="strip-label" id="strip-a-label"></span>
+      <svg class="strip" id="strip-a" viewBox="0 0 216 1" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <span class="strip-label" id="strip-b-label"></span>
+      <svg class="strip" id="strip-b" viewBox="0 0 216 1" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="axis" id="axis"></div>
+      <div id="playhead"><i id="sundot"></i></div>
+      <input type="range" id="time" min="300" max="1380" step="5" value="720" aria-describedby="r-time">
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--ok)"></i>No glare</span>
+      <span><i style="background:var(--slight)"></i>Slight</span>
+      <span><i style="background:var(--warn)"></i>Some</span>
+      <span><i style="background:var(--bad)"></i>Strong</span>
+      <span><i style="background:var(--night)"></i>Sun is down</span>
+    </div>
+    <div class="timebtns">
+      <button type="button" id="t-minus">−15 min</button>
+      <button type="button" id="t-plus">+15 min</button>
+      <button type="button" id="t-now">Now</button>
+      <span class="datefield"><label for="date">Date</label><input type="date" id="date"></span>
+    </div>
+  </section>
   <div class="alignbar">
     <label for="f-bearing">Court alignment</label>
     <input type="range" class="plain" id="f-bearing" min="0" max="179" step="1" value="0">
@@ -269,33 +298,6 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
   <div class="ends">
     <div class="end" id="end-a"><span class="verdict"></span><span class="name"></span><span class="detail"></span></div>
     <div class="end" id="end-b"><span class="verdict"></span><span class="name"></span><span class="detail"></span></div>
-  </div>
-</section>
-
-<section class="card timecard">
-  <div class="timehead"><h2><label for="time">Time</label></h2><button type="button" id="t-play" class="primary">▶ Play day</button></div>
-  <div class="track">
-    <svg id="curve" viewBox="0 0 216 50" preserveAspectRatio="none" aria-hidden="true"><path id="curve-area"></path><line class="hz" x1="0" x2="216" y1="44" y2="44"></line><path id="curve-line"></path></svg>
-    <span class="strip-label" id="strip-a-label"></span>
-    <svg class="strip" id="strip-a" viewBox="0 0 216 1" preserveAspectRatio="none" aria-hidden="true"></svg>
-    <span class="strip-label" id="strip-b-label"></span>
-    <svg class="strip" id="strip-b" viewBox="0 0 216 1" preserveAspectRatio="none" aria-hidden="true"></svg>
-    <div class="axis" id="axis"></div>
-    <div id="playhead"><i id="sundot"></i></div>
-    <input type="range" id="time" min="300" max="1380" step="5" value="720" aria-describedby="r-time">
-  </div>
-  <div class="legend">
-    <span><i style="background:var(--ok)"></i>No glare</span>
-    <span><i style="background:var(--slight)"></i>Slight</span>
-    <span><i style="background:var(--warn)"></i>Some</span>
-    <span><i style="background:var(--bad)"></i>Strong</span>
-    <span><i style="background:var(--night)"></i>Sun is down</span>
-  </div>
-  <div class="timebtns">
-    <button type="button" id="t-minus">−15 min</button>
-    <button type="button" id="t-plus">+15 min</button>
-    <button type="button" id="t-now">Now</button>
-    <span class="datefield"><label for="date">Date</label><input type="date" id="date"></span>
   </div>
 </section>
 
@@ -552,7 +554,7 @@ function render(){
   /* readout */
   const v=$("r-verdict");v.dataset.level=up?worst:"n";
   v.textContent=!up?(cur.alt>-6?"Twilight. No sun glare.":"Night. No sun glare."):worst===0?"No glare at this time.":worst===3?"The "+C8[ends[wi].idx]+" end looks into the sun.":LEVELS[worst]+" at the "+C8[ends[wi].idx]+" end.";
-  $("r-time").textContent=hhmm(state.min);
+  $("r-time").textContent=hhmm(state.min);$("t-clock").textContent=hhmm(state.min);
   $("r-date").textContent=niceDate(state.date)+" · "+c.tz.replace(/_/g," ");
   $("g-az").textContent=up?Math.round(cur.az)+"° "+C16[Math.round(cur.az/22.5)%16]:"–";
   $("g-alt").textContent=Math.round(cur.alt)+"°";
