@@ -162,6 +162,7 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
     <button type="button" id="btn-add" class="primary">Add court</button>
   </div>
 </header>
+<p class="muted" id="dir-status" hidden style="margin:0;font-size:13px"></p>
 <p class="note" id="example-note" hidden>This is an example court. Select <strong>Add court</strong> to find your court on the satellite image.</p>
 
 <main class="grid">
@@ -417,7 +418,7 @@ function exampleCourt(){
 }
 function loadSaved(){try{const s=JSON.parse(localStorage.getItem(LS_KEY));if(s&&Array.isArray(s.courts)&&s.courts.length)return s}catch(e){}return null}
 function save(){try{localStorage.setItem(LS_KEY,JSON.stringify({courts:state.courts,activeId:state.activeId}))}catch(e){}}
-const activeCourt=()=>state.courts.find(c=>c.id===state.activeId)||state.courts[0];
+const activeCourt=()=>state.courts.find(c=>c.id===state.activeId)||directory.find(c=>c.id===state.activeId)||state.courts[0];
 function shownCourt(){
   const f=state.form;
   if(f&&isFinite(f.lat)&&isFinite(f.lon))return {name:f.name,lat:f.lat,lon:f.lon,tz:f.tz,bearing:f.bearing};
@@ -564,7 +565,7 @@ function render(){
   $("sundot").style.top=((44-Math.max(cur.alt,0)/day.scale*40)/50*$("curve").clientHeight-11)+"px";
 
   $("example-note").hidden=!(activeCourt().example&&!state.form);
-  $("btn-edit").hidden=!!activeCourt().example;
+  $("btn-edit").hidden=!!activeCourt().example||String(state.activeId).startsWith("d:");
 }
 function renderDay(c,day,ends){
   let pts="",hours="";
@@ -600,7 +601,10 @@ function renderDay(c,day,ends){
   $("s-worst").textContent=top(runs(hi),2).map(r=>{let a=0,b=0;r.cells.forEach(x=>{a=Math.max(a,x.s[0]);b=Math.max(b,x.s[1])});return span(r)+" for the "+C8[ends[a>=b?0:1].idx]+" end"}).join(" and ")+" ("+LEVELS[hi].toLowerCase()+")";
 }
 function renderCourtSelect(){
-  $("court").innerHTML=state.courts.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===state.activeId?" selected":"")+">"+esc(c.name)+"</option>").join("");
+  const opt=c=>'<option value="'+esc(c.id)+'"'+(c.id===state.activeId?" selected":"")+">"+esc(c.name)+"</option>";
+  let s='<optgroup label="My courts">'+state.courts.map(opt).join("")+"</optgroup>";
+  DIR_AREAS.forEach(a=>{const l=directory.filter(c=>c.city===a.city);if(l.length)s+='<optgroup label="'+a.city+" ("+l.length+')">'+l.map(opt).join("")+"</optgroup>"});
+  $("court").innerHTML=s;
 }
 
 /* ---------- play the day ---------- */
@@ -613,6 +617,75 @@ function togglePlay(){
   $("t-play").textContent="❚❚ Pause";
   const step=t=>{m+=(t-t0)/1000*75;t0=t;if(m>=b){state.min=b;stopPlay();render();return}state.min=m;render();playing.raf=requestAnimationFrame(step)};
   playing={raf:requestAnimationFrame(step)};
+}
+
+/* ---------- court list from OpenStreetMap: outdoor padel courts in the areas below ---------- */
+const DIR_KEY="padel-sun-dir-v1";
+const DIR_AREAS=[{city:"Barcelona",tz:"Europe/Madrid",box:[41.26,1.95,41.56,2.35]},{city:"Berlin",tz:"Europe/Berlin",box:[52.33,13.08,52.68,13.77]}];
+const AXIS=["N–S","NE–SW","E–W","SE–NW"];
+let directory=[];
+function dirStatus(t){const n=$("dir-status");n.textContent=t;n.hidden=!t}
+function distM(a,b){return Math.hypot((a[1]-b[1])*111320*Math.cos(a[0]*RAD),(a[0]-b[0])*111320)}
+function buildDirectory(json){
+  const pitches=[],named=[];
+  (json.elements||[]).forEach(e=>{
+    const t=e.tags||{};
+    if(e.type==="way"&&t.leisure==="pitch"&&e.geometry&&e.geometry.length>=4){
+      if(t.indoor==="yes"||t.covered==="yes"||t.building)return;
+      const g=e.geometry,n=g.length-1;let best=0,brg=0,lat=0,lon=0;
+      for(let i=0;i<n;i++){
+        const a=[g[i].lat,g[i].lon],b=[g[i+1].lat,g[i+1].lon],d=distM(a,b);lat+=a[0];lon+=a[1];
+        if(d>best){best=d;brg=Math.atan2((b[1]-a[1])*Math.cos(a[0]*RAD),b[0]-a[0])/RAD}
+      }
+      if(best<14||best>27)return;
+      pitches.push({lat:lat/n,lon:lon/n,bearing:Math.round(norm(brg))%180,name:t.name||t.operator||""});
+    }else if(t.name){
+      const lat=e.lat!==undefined?e.lat:e.center&&e.center.lat,lon=e.lon!==undefined?e.lon:e.center&&e.center.lon;
+      if(lat!==undefined)named.push({lat,lon,name:t.name,padel:/p[aá]del/i.test((t.sport||"")+" "+t.name)});
+    }
+  });
+  const clusters=[];
+  pitches.forEach(p=>{let c=clusters.find(c=>c.some(q=>distM([p.lat,p.lon],[q.lat,q.lon])<120));if(!c){c=[];clusters.push(c)}c.push(p)});
+  const out=[];
+  clusters.forEach(items=>{
+    const mean=l=>[l.reduce((s,q)=>s+q.lat,0)/l.length,l.reduce((s,q)=>s+q.lon,0)/l.length],ctr=mean(items);
+    const area=DIR_AREAS.find(a=>ctr[0]>=a.box[0]&&ctr[0]<=a.box[2]&&ctr[1]>=a.box[1]&&ctr[1]<=a.box[3]);if(!area)return;
+    const near=f=>named.filter(f).map(x=>({x,d:distM(ctr,[x.lat,x.lon])})).sort((p,q)=>p.d-q.d)[0];
+    const own=items.find(q=>q.name),a=near(x=>x.padel),b=near(()=>true);
+    const base=own?own.name:a&&a.d<250?a.x.name:b&&b.d<150?b.x.name:"Padel courts at "+ctr[0].toFixed(4)+", "+ctr[1].toFixed(4);
+    const groups={};items.forEach(q=>{const k=Math.round(q.bearing/10)*10%180;(groups[k]=groups[k]||[]).push(q)});
+    const keys=Object.keys(groups);
+    keys.forEach(k=>{
+      const l=groups[k],c=mean(l),bs=l.map(q=>q.bearing).sort((p,q)=>p-q),brg=bs[Math.floor(bs.length/2)];
+      out.push({id:"d:"+area.city+":"+c[0].toFixed(5)+","+c[1].toFixed(5)+":"+brg,city:area.city,tz:area.tz,lat:+c[0].toFixed(6),lon:+c[1].toFixed(6),bearing:brg,
+        name:(base+(keys.length>1?", "+AXIS[Math.round(brg/45)%4]:"")+" ("+l.length+(l.length===1?" court)":" courts)")).slice(0,80)});
+    });
+  });
+  return out.sort((p,q)=>p.name.localeCompare(q.name));
+}
+function dirDone(){
+  if(String(state.activeId).startsWith("d:")&&!directory.some(c=>c.id===state.activeId))state.activeId=state.courts[0].id;
+  renderCourtSelect();
+  if(directory.length)dirStatus("The court list contains "+directory.length+" outdoor court groups in Barcelona and Berlin. Court data © OpenStreetMap contributors.");
+  if(!state.form){viewKey="";render()}
+}
+async function loadDirectory(){
+  let fresh=false;
+  try{const c=JSON.parse(localStorage.getItem(DIR_KEY));fresh=!!c&&Array.isArray(c.courts)&&c.courts.length>0&&Date.now()-c.t<30*864e5}catch(e){}
+  dirDone();
+  if(fresh)return;
+  if(!directory.length)dirStatus("The court list for Barcelona and Berlin loads.");
+  const q='[out:json][timeout:40];('+DIR_AREAS.map(a=>'way["leisure"="pitch"]["sport"~"padel"]('+a.box.join(",")+');').join("")+')->.p;.p out tags geom;nwr["name"]["leisure"~"sports_centre|sports_hall|fitness_centre"](around.p:250);out tags center;';
+  for(const url of ["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"]){
+    try{
+      const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q)});
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      const list=buildDirectory(await r.json());if(!list.length)throw new Error("empty");
+      directory=list;try{localStorage.setItem(DIR_KEY,JSON.stringify({t:Date.now(),courts:list}))}catch(e){}
+      dirDone();return;
+    }catch(e){}
+  }
+  if(!directory.length)dirStatus("The court list for Barcelona and Berlin did not load. Load the page again later.");
 }
 
 /* ---------- court form ---------- */
@@ -759,8 +832,9 @@ function start(){
   state={courts:null,activeId:null,date:null,min:null,form:null};
   if(saved){state.courts=saved.courts;state.activeId=saved.activeId}
   else{state.courts=[exampleCourt()];state.activeId="example"}
+  try{const c=JSON.parse(localStorage.getItem(DIR_KEY));if(c&&Array.isArray(c.courts))directory=c.courts}catch(e){}
   importFromLink();
-  if(!state.courts.some(c=>c.id===state.activeId))state.activeId=state.courts[0].id;
+  if(!state.courts.some(c=>c.id===state.activeId)&&!directory.some(c=>c.id===state.activeId))state.activeId=state.courts[0].id;
   const n=nowIn(activeCourt().tz),day=dayOf(activeCourt(),n.date);
   state.date=n.date;
   state.min=clampMin(n.min>=T0&&n.min<=T1&&day.rise!==null&&n.min>day.rise&&n.min<day.set?n.min:(day.rise!==null&&day.set!==null?(day.rise+day.set)/2+150:900));
@@ -768,7 +842,7 @@ function start(){
   if(!zones.length)zones=[...new Set(CITIES.map(c=>c[4]).concat(browserTz))].sort();
   $("f-tz").innerHTML=zones.map(z=>'<option value="'+esc(z)+'">'+esc(z.replace(/_/g," "))+"</option>").join("");
   $("axis").innerHTML=[6,9,12,15,18,21].map(h=>'<span style="left:'+((h*60-T0)/(T1-T0)*100)+'%">'+pad(h)+":00</span>").join("");
-  initMap();renderCourtSelect();syncForm(true);render();
+  initMap();renderCourtSelect();syncForm(true);render();loadDirectory();
 
   const setMin=m=>{stopPlay();state.min=clampMin(m);render()};
   $("time").addEventListener("input",e=>setMin(+e.target.value));
