@@ -52,6 +52,9 @@ figure{margin:0}
 .stagecard.editing{position:sticky;top:8px}
 .stage{position:relative;width:100%;max-width:min(100%,58vh);aspect-ratio:1;margin:0 auto}
 .stagecard .timecard{padding:10px 6px 0}
+#rot-zone{position:absolute;left:50%;top:50%;z-index:6;cursor:grab;touch-action:none;border-radius:6px;border:2px dashed transparent}
+#rot-zone:hover,#rot-zone.on{border-color:var(--sun);background:rgba(255,194,51,.14)}
+#rot-zone.on{cursor:grabbing}
 .stagecard.editing .timecard,.stagecard.editing figcaption{display:none}
 #t-clock{color:var(--sun);font-variant-numeric:tabular-nums;margin-left:6px}
 .disc,#map,#light{position:absolute;inset:7.547%;border-radius:50%;overflow:hidden}
@@ -209,6 +212,7 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
       <g id="g-sun"></g>
       <g id="g-labels"></g>
     </svg>
+    <div id="rot-zone" title="Drag to turn the court"></div>
   </div>
   <section class="timecard">
     <div class="timehead"><h2><label for="time">Time</label> <span id="t-clock"></span></h2><button type="button" id="t-play" class="primary">▶ Play day</button></div>
@@ -266,7 +270,7 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
     </div>
     <div class="field">
       <span class="lab">Position and alignment</span>
-      <span class="hint" id="f-maphelp">Drag the satellite image until the yellow outline is on the court. Then turn the outline with the slider below the image.</span>
+      <span class="hint" id="f-maphelp">Drag the satellite image until the yellow outline is on the court. Drag the outline with the mouse to turn it, or use the slider below the image.</span>
     </div>
     <div class="field">
       <label for="f-tz">Time zone of the court</label>
@@ -495,10 +499,17 @@ function initMap(){
     outline:L.polygon([],{color:"#fff",weight:2,fill:false,interactive:false}).addTo(map),
     net:L.polyline([],{color:"#fff",weight:2,dashArray:"3 5",interactive:false}).addTo(map),
     pl:PLAYERS.map(()=>L.circleMarker([0,0],{radius:4.5,color:"#0b1220",weight:1.5,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(map))};
-  map.on("move",()=>{const f=state.form;if(!f)return;const c=map.getCenter().wrap();f.lat=c.lat;f.lon=c.lng;drawCourt()});
+  map.on("move",()=>{const f=state.form;if(!f)return;const c=map.getCenter().wrap();f.lat=c.lat;f.lon=c.lng;drawCourt();placeZone()});
+  map.on("zoom",placeZone);
   map.on("moveend",()=>{const f=state.form;if(!f)return;if(!f.tzManual)f.tz=tzFor(f.lat,f.lon);syncForm(false);render()});
   $("stage").classList.add("hasmap");$("attrib").hidden=false;
   return true;
+}
+function placeZone(){
+  const z=$("rot-zone"),c=shownCourt(),W=$("stage").clientWidth;let len=124*W/424,wid=64*W/424;
+  if(map){const ppm=Math.pow(2,map.getZoom())/(156543.03392*Math.cos(c.lat*RAD));len=20*ppm;wid=10*ppm}
+  z.style.width=Math.max(wid+14,26)+"px";z.style.height=Math.max(len+14,40)+"px";
+  z.style.transform="translate(-50%,-50%) rotate("+c.bearing+"deg)";
 }
 function setInteractive(on){
   $("stage").classList.toggle("editing",on);$("stagecard").classList.toggle("editing",on);
@@ -529,7 +540,7 @@ function render(){
   const c=shownCourt(),day=dayOf(c,state.date),ends=endsOf(c);
   const cur=sunPos(toUtc(state.date,state.min,c.tz),c.lat,c.lon),up=cur.alt>0;
   const sc=ends.map(e=>glare(cur.alt,cur.az,e.facing)),lv=sc.map(levelOf),worst=Math.max(lv[0],lv[1]),wi=sc[0]>=sc[1]?0:1;
-  placeView();last={cur,lv,up};drawCourt();
+  placeView();last={cur,lv,up};drawCourt();placeZone();
 
   /* light on the satellite image: warm at low sun, dark at night */
   const nf=Math.max(0,Math.min(1,(4-cur.alt)/10)),wf=Math.max(0,1-Math.abs(cur.alt-4)/12),ar=cur.az*RAD;
@@ -892,6 +903,12 @@ function start(){
     try{navigator.clipboard.writeText(link).then(done,manual)}catch(e){manual()}
   });
   $("court-form").addEventListener("submit",submitForm);
+  const zone=$("rot-zone");let rot=null;
+  const ang=e=>{const r=$("stage").getBoundingClientRect();return Math.atan2(e.clientX-(r.left+r.width/2),-(e.clientY-(r.top+r.height/2)))/RAD};
+  zone.addEventListener("pointerdown",e=>{e.preventDefault();stopPlay();rot={a:ang(e),b:shownCourt().bearing};zone.classList.add("on");try{zone.setPointerCapture(e.pointerId)}catch(x){}});
+  zone.addEventListener("pointermove",e=>{if(rot)setBearing(norm(rot.b+ang(e)-rot.a)%180)});
+  const rotEnd=()=>{rot=null;zone.classList.remove("on")};
+  zone.addEventListener("pointerup",rotEnd);zone.addEventListener("pointercancel",rotEnd);
   window.addEventListener("resize",()=>{viewKey="";render()});
 }
 start();
