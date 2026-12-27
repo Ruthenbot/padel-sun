@@ -75,7 +75,7 @@ figure{margin:0}
 .stagecard figcaption{font-size:12px;color:var(--muted);text-align:center;padding:8px 8px 0}
 #dial text{font-family:var(--body);fill:#fff}
 #dial .cardinal{font-family:var(--display);font-weight:700;font-size:21px;fill:var(--ink)}
-#dial .tip{font-size:11px;font-weight:600;paint-order:stroke;stroke:rgba(5,9,20,.85);stroke-width:3px}
+#dial .tip{font-size:10.5px;font-weight:600;paint-order:stroke;stroke:rgba(5,9,20,.85);stroke-width:3px}
 #dial .horizon{fill:none;stroke:#fff;stroke-width:2;opacity:.92}
 #dial .altring{fill:none;stroke:#fff;stroke-width:1;opacity:.16}
 #dial .turf{fill:var(--court)}
@@ -201,7 +201,7 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
       <defs><radialGradient id="halo"><stop offset="0" stop-color="#ffe08a" stop-opacity=".9"/><stop offset=".45" stop-color="#ffb020" stop-opacity=".35"/><stop offset="1" stop-color="#ffb020" stop-opacity="0"/></radialGradient></defs>
       <g class="fade"><circle class="altring" r="60"></circle><circle class="altring" r="120"></circle></g>
       <circle class="horizon" r="180"></circle>
-      <text class="tip" text-anchor="middle" x="0" y="-150">Drag the court to turn it</text>
+      <text class="tip" text-anchor="middle"><tspan id="tip1" x="0" y="-160"></tspan><tspan id="tip2" x="0" y="-147"></tspan><tspan id="tip3" x="0" y="-134"></tspan></text>
       <text class="cardinal" x="0" y="-189" text-anchor="middle">N</text>
       <text class="cardinal" x="198" y="7" text-anchor="middle">E</text>
       <text class="cardinal" x="0" y="206" text-anchor="middle">S</text>
@@ -482,7 +482,7 @@ function initMap(){
   if(map)return true;
   if(typeof L==="undefined"){stageNote("The map library did not load. Check the internet connection. Then load the page again.");return false}
   if(!hasKey&&!hasG){stageNote("The satellite view is off, because the map key is missing.");return false}
-  map=L.map("map",{zoomControl:false,attributionControl:false,zoomSnap:0,zoomDelta:0.5,minZoom:3,maxZoom:22,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,touchZoom:false,boxZoom:false,keyboard:false});
+  map=L.map("map",{zoomControl:false,attributionControl:false,zoomSnap:0,zoomDelta:0.5,minZoom:3,maxZoom:22,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,touchZoom:"center",boxZoom:false,keyboard:false});
   const esri=()=>{
     if(!hasKey)return;
     const t=L.tileLayer("https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token="+encodeURIComponent(ESRI_KEY),{maxNativeZoom:19,maxZoom:22}).addTo(map);
@@ -522,7 +522,7 @@ function placeZone(){
 }
 function setInteractive(on){
   $("stage").classList.toggle("editing",on);$("stagecard").classList.toggle("editing",on);
-  if(map)["dragging","scrollWheelZoom","doubleClickZoom","touchZoom"].forEach(h=>map[h][on?"enable":"disable"]());
+  if(map)["dragging","scrollWheelZoom","doubleClickZoom"].forEach(h=>map[h][on?"enable":"disable"]());
 }
 function placeView(){
   if(!map||state.form)return;
@@ -597,7 +597,11 @@ function render(){
   $("example-note").hidden=!(activeCourt().example&&!state.form);
   $("btn-edit").hidden=!!activeCourt().example;
   $("court-name").textContent=state.form?(state.form.name||"New court"):c.name;
-  $("f-bearing").value=c.bearing;$("f-bearing-num").value=c.bearing;$("f-zoomrow").hidden=!(map&&state.form);
+  $("f-bearing").value=c.bearing;$("f-bearing-num").value=c.bearing;$("f-zoomrow").hidden=!map;
+  const ed=!!state.form;
+  $("tip1").textContent=ed&&map?"Move: drag the image":"Turn the court: drag it";
+  $("tip2").textContent=!map?"":ed?"Zoom: mouse wheel, pinch, + and −":"Zoom: + and − below, or pinch";
+  $("tip3").textContent=!map?"":ed?"Turn: drag the court":"Move: use Edit or Add court";
 }
 function renderDay(c,day,ends){
   let pts="",hours="";
