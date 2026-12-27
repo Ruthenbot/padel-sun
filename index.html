@@ -35,6 +35,13 @@ select,input[type=text],input[type=date],input[type=number]{border:1px solid var
 .sel{display:flex;flex-direction:column;gap:2px;min-width:0}
 .sel span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
 .sel select{max-width:min(44vw,230px);font-weight:400}
+.combo{position:relative}
+#court-filter{width:min(62vw,250px)}
+#court-list{position:absolute;z-index:30;top:calc(100% + 4px);left:0;width:max(100%,270px);max-width:calc(100vw - 32px);max-height:320px;overflow:auto;margin:0;padding:4px;list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.55)}
+#court-list li{padding:7px 10px;border-radius:6px;cursor:pointer;font-size:15px}
+#court-list li.hi,#court-list li:hover{background:var(--raise)}
+#court-list li.sel{color:var(--sun);font-weight:600}
+#court-list li.none{color:var(--muted);cursor:default}
 #court-name{font-size:26px;font-weight:600;text-align:center;margin:2px 8px 8px;overflow-wrap:anywhere}
 .alignbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 6px 2px}
 .alignbar label{font-weight:600;font-size:14px}
@@ -174,7 +181,7 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
   <div class="courtbar">
     <label class="sel"><span>Country</span><select id="nav-country"></select></label>
     <label class="sel"><span>City</span><select id="nav-city"></select></label>
-    <label class="sel"><span>Court</span><select id="court"></select></label>
+    <div class="sel"><label for="court-filter"><span>Court</span></label><div class="combo"><input type="text" id="court-filter" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="court-list" aria-autocomplete="list"><ul id="court-list" role="listbox" hidden></ul></div></div>
     <button type="button" id="btn-edit">Edit</button>
     <button type="button" id="btn-add" class="primary">Add court</button>
   </div>
@@ -630,10 +637,38 @@ function renderCourtSelect(){
   $("nav-country").innerHTML=[...new Set(DIR_AREAS.map(a=>a.country))].sort((p,q)=>p.localeCompare(q)).map(c=>o(c,c,nav.country===c)).join("")+o("","My courts",own);
   $("nav-city").innerHTML=own?o("","–",true):DIR_AREAS.filter(a=>a.country===nav.country).sort((p,q)=>p.city.localeCompare(q.city)).map(a=>o(a.city,a.city,nav.city===a.city)).join("");
   $("nav-city").disabled=own;
-  if(own){$("court").innerHTML=state.courts.map(c=>o(c.id,c.name,c.id===state.activeId)).join("");return}
-  const list=dirCache[nav.city],cur=state.form?state.form.src:activeCourt().src;
-  $("court").innerHTML=!list?o("",dirFail[nav.city]?"List did not load":"List loads…",true)
-    :o("","Select a club ("+list.length+")",!list.some(d=>d.id===cur))+list.map(d=>o(d.id,(state.courts.some(c=>c.src===d.id)?"✓ ":"")+d.name,d.id===cur)).join("");
+  const inp=$("court-filter");
+  if(own){courtItems=state.courts.map(c=>({id:c.id,text:c.name,sel:c.id===state.activeId}));inp.placeholder="Type to filter"}
+  else{
+    const list=dirCache[nav.city],cur=state.form?state.form.src:activeCourt().src;
+    courtItems=(list||[]).map(d=>({id:d.id,text:(state.courts.some(c=>c.src===d.id)?"✓ ":"")+d.name,sel:d.id===cur}));
+    inp.placeholder=!list?(dirFail[nav.city]?"List did not load":"List loads…"):"Select or type a club ("+list.length+")";
+  }
+  if(document.activeElement!==inp){const s=courtItems.find(x=>x.sel);inp.value=s?s.text:""}
+  drawCombo();
+}
+/* court selector with a text filter */
+let courtItems=[],comboOpen=false,comboTyped=false,comboIdx=-1;
+function comboMatches(){const q=comboTyped?$("court-filter").value.trim().toLowerCase():"";return courtItems.filter(x=>!q||x.text.toLowerCase().includes(q))}
+function drawCombo(){
+  const inp=$("court-filter"),ul=$("court-list");
+  ul.hidden=!comboOpen;inp.setAttribute("aria-expanded",comboOpen?"true":"false");
+  if(!comboOpen)return;
+  const items=comboMatches();if(comboIdx>=items.length)comboIdx=items.length-1;
+  ul.innerHTML=items.length?items.map((x,i)=>'<li role="option" data-id="'+esc(x.id)+'" class="'+(x.sel?"sel ":"")+(i===comboIdx?"hi":"")+'">'+esc(x.text)+"</li>").join(""):'<li class="none">'+(courtItems.length?"No name contains this text.":"The list is empty.")+"</li>";
+  const hi=ul.querySelector(".hi");if(hi)hi.scrollIntoView({block:"nearest"});
+}
+function pickCourt(v){
+  stopPlay();comboOpen=false;$("court-filter").blur();
+  if(state.nav.country){
+    const d=(dirCache[state.nav.city]||[]).find(c=>c.id===v);if(!d){renderCourtSelect();return}
+    const own=state.courts.find(c=>c.src===d.id);
+    if(!own){openFromDirectory(d);return}
+    state.activeId=own.id;save();if(state.form)endForm();else{renderCourtSelect();render()}
+    return;
+  }
+  if(!state.courts.some(c=>c.id===v)){renderCourtSelect();return}
+  state.activeId=v;save();if(state.form)endForm();else{renderCourtSelect();render()}
 }
 
 /* ---------- play the day ---------- */
@@ -874,17 +909,18 @@ function start(){
     if(first)loadCity(first.city);else dirStatus("");
   });
   $("nav-city").addEventListener("change",e=>{state.nav.city=e.target.value;save();if(state.form)endForm();else renderCourtSelect();loadCity(e.target.value)});
-  $("court").addEventListener("change",e=>{
-    stopPlay();const v=e.target.value;
-    if(state.nav.country){
-      const d=(dirCache[state.nav.city]||[]).find(c=>c.id===v);if(!d)return;
-      const own=state.courts.find(c=>c.src===d.id);
-      if(!own){openFromDirectory(d);return}
-      state.activeId=own.id;save();if(state.form)endForm();else{renderCourtSelect();render()}
-      return;
-    }
-    state.activeId=v;save();if(state.form)endForm();else render();
+  const cf=$("court-filter"),cl=$("court-list");
+  cf.addEventListener("focus",()=>{comboOpen=true;comboTyped=false;comboIdx=-1;cf.select();drawCombo()});
+  cf.addEventListener("input",()=>{comboOpen=true;comboTyped=true;comboIdx=0;drawCombo()});
+  cf.addEventListener("blur",()=>{comboOpen=false;renderCourtSelect()});
+  cf.addEventListener("keydown",e=>{
+    const items=comboMatches();
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();comboOpen=true;comboIdx=Math.max(0,Math.min(items.length-1,comboIdx+(e.key==="ArrowDown"?1:-1)));drawCombo()}
+    else if(e.key==="Enter"){e.preventDefault();const x=items[Math.max(0,comboIdx)];if(x&&(comboIdx>=0||comboTyped))pickCourt(x.id)}
+    else if(e.key==="Escape"){cf.blur()}
   });
+  cl.addEventListener("pointerdown",e=>e.preventDefault());
+  cl.addEventListener("click",e=>{const li=e.target.closest("li[data-id]");if(li)pickCourt(li.dataset.id)});
   try{["padel-sun-dir-v1","padel-sun-dir-v2"].forEach(k=>localStorage.removeItem(k))}catch(e){}
   $("btn-add").addEventListener("click",()=>openForm("add"));
   $("btn-edit").addEventListener("click",()=>openForm("edit"));
