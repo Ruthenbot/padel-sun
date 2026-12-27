@@ -310,6 +310,7 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
 /* ---------- settings ---------- */
 /* The map key stays in the next line. Updates of this file keep that line as it is. */
 const ESRI_KEY="AAPTaUagy_nEVAG2ZctxcB_zvew..prkK6VG15-ByAlmFUr60lsG8ijBRWOT35PM1gXWl4Sl6eZXgpydWDunG5tw1XX-2fvCfZWvdELLbLqfsuP_9RqJcAqUO8P96S3YCNnQ81EaJ9I0R2q3Se7-HLouz8Ci2domSTWJGNuJSfB2Fzj_P69JUBJQ-qReYB_UjKvFEzH0rn7pDu8rguJz-Ivjl8OkYsvZ2p76bPviCEW3m-wXsL9uqScOk0oaXQVFq-H8l8BJgWaWedJKZFyZZzA..AT1_HqR8bxip";   /* API key from location.arcgis.com, privilege: Basemaps */
+const GOOGLE_KEY="PASTE_GOOGLE_KEY_HERE";   /* Google Maps Platform key with Map Tiles API and Places API (New). The page uses Esri and OpenStreetMap while this line has no key. */
 const SEARCH_ENABLED=true;   /* false stops all requests to the OpenStreetMap search (Nominatim) */
 const CITIES=[["Berlin","Germany",52.52,13.405,"Europe/Berlin"],["Hamburg","Germany",53.55,9.99,"Europe/Berlin"],["Munich","Germany",48.137,11.575,"Europe/Berlin"],["Cologne","Germany",50.938,6.96,"Europe/Berlin"],["Frankfurt","Germany",50.11,8.68,"Europe/Berlin"],["Düsseldorf","Germany",51.227,6.773,"Europe/Berlin"],["Stuttgart","Germany",48.775,9.18,"Europe/Berlin"],
 ["Madrid","Spain",40.417,-3.703,"Europe/Madrid"],["Barcelona","Spain",41.385,2.173,"Europe/Madrid"],["Valencia","Spain",39.47,-0.376,"Europe/Madrid"],["Seville","Spain",37.389,-5.984,"Europe/Madrid"],["Málaga","Spain",36.72,-4.42,"Europe/Madrid"],["Marbella","Spain",36.51,-4.885,"Europe/Madrid"],["Palma","Spain",39.57,2.65,"Europe/Madrid"],["Bilbao","Spain",43.263,-2.935,"Europe/Madrid"],["Alicante","Spain",38.345,-0.481,"Europe/Madrid"],["Zaragoza","Spain",41.65,-0.887,"Europe/Madrid"],["Las Palmas","Spain",28.124,-15.43,"Atlantic/Canary"],["Santa Cruz de Tenerife","Spain",28.47,-16.25,"Atlantic/Canary"],
@@ -426,7 +427,22 @@ const clampMin=m=>Math.min(T1,Math.max(T0,Math.round(m/5)*5));
 
 
 /* ---------- satellite stage ---------- */
-const hasKey=!!ESRI_KEY&&ESRI_KEY.indexOf("PASTE_ESRI")<0;
+const hasKey=!!ESRI_KEY&&ESRI_KEY.indexOf("PASTE_ESRI")<0, hasG=GOOGLE_KEY.indexOf("PASTE_GOOGLE")<0;
+const GS_KEY="padel-sun-gsession";let gSession="",gTimer=0;
+async function googleSession(){
+  try{const c=JSON.parse(localStorage.getItem(GS_KEY));if(c&&c.s&&c.exp*1000>Date.now()+864e5)return c.s}catch(e){}
+  const r=await fetch("https://tile.googleapis.com/v1/createSession?key="+encodeURIComponent(GOOGLE_KEY),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mapType:"satellite",language:"en-US",region:"US"})});
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  const j=await r.json();try{localStorage.setItem(GS_KEY,JSON.stringify({s:j.session,exp:+j.expiry}))}catch(e){}
+  return j.session;
+}
+function gAttrib(){
+  clearTimeout(gTimer);gTimer=setTimeout(async()=>{try{
+    const b=map.getBounds(),z=Math.min(22,Math.round(map.getZoom()));
+    const r=await fetch("https://tile.googleapis.com/tile/v1/viewport?session="+encodeURIComponent(gSession)+"&key="+encodeURIComponent(GOOGLE_KEY)+"&zoom="+z+"&north="+b.getNorth()+"&south="+b.getSouth()+"&east="+b.getEast()+"&west="+b.getWest());
+    if(r.ok){const j=await r.json();$("attrib").textContent=" Satellite image: Google. "+(j.copyright||"")+" Search: Google Places. Map: Leaflet."}
+  }catch(e){}},600);
+}
 const SHORT=["CLEAR","SLIGHT","SOME","STRONG"], TINT=["#000","#d8d34a","#ffa02e","#ff5a3c"], TINTA=[0,.3,.42,.55];
 const PLAYERS=[[6.5,-2.5],[6.5,2.5],[-6.5,-2.5],[-6.5,2.5]], POSTS=[[10,-5],[10,5],[-10,-5],[-10,5]];
 let map=null,lay=null,viewKey="",last=null;
@@ -441,10 +457,27 @@ function viewZoom(lat){const d=$("map").clientWidth||400;return Math.min(21,Math
 function initMap(){
   if(map)return true;
   if(typeof L==="undefined"){stageNote("The map library did not load. Check the internet connection. Then load the page again.");return false}
-  if(!hasKey){stageNote("The satellite view is off, because the map key is missing. Put your Esri key into the line that starts with const ESRI_KEY.");return false}
-  map=L.map("map",{zoomControl:false,attributionControl:false,zoomSnap:0,zoomDelta:0.5,minZoom:3,maxZoom:21,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,touchZoom:false,boxZoom:false,keyboard:false});
-  const tiles=L.tileLayer("https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token="+encodeURIComponent(ESRI_KEY),{maxNativeZoom:19,maxZoom:21}).addTo(map);
-  let bad=0;tiles.on("tileerror",()=>{if(++bad===4)stageNote("The satellite image does not load. Check the map key and its referrer setting.")});
+  if(!hasKey&&!hasG){stageNote("The satellite view is off, because the map key is missing.");return false}
+  map=L.map("map",{zoomControl:false,attributionControl:false,zoomSnap:0,zoomDelta:0.5,minZoom:3,maxZoom:22,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,touchZoom:false,boxZoom:false,keyboard:false});
+  const esri=()=>{
+    if(!hasKey)return;
+    const t=L.tileLayer("https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token="+encodeURIComponent(ESRI_KEY),{maxNativeZoom:19,maxZoom:22}).addTo(map);
+    let bad=0;t.on("tileerror",()=>{if(++bad===4)stageNote("The satellite image does not load. Check the map key and its referrer setting.")});
+  };
+  if(hasG)googleSession().then(s=>{
+    gSession=s;
+    const t=L.tileLayer("https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session="+encodeURIComponent(s)+"&key="+encodeURIComponent(GOOGLE_KEY),{maxNativeZoom:20,maxZoom:22}).addTo(map);
+    let bad=0,drops=0;
+    t.on("tileerror",()=>{if(++bad<4)return;bad=0;
+      if(drops<2){drops++;t.options.maxNativeZoom--;t.redraw()}
+      else if(drops===2){drops=3;try{localStorage.removeItem(GS_KEY)}catch(e){}stageNote("The Google image does not load. Load the page again. If the image stays away, check the Google key.")}});
+    $("attrib").textContent=" Satellite image: Google. Search: Google Places. Map: Leaflet.";
+    gAttrib();map.on("moveend",gAttrib);
+  }).catch(()=>{
+    try{localStorage.removeItem(GS_KEY)}catch(e){}
+    stageNote("The Google image does not load. Check the Google key, its website restriction and the Map Tiles API."+(hasKey?" The page shows the Esri image for now.":""));esri();
+  });
+  else esri();
   const half=()=>L.polygon([],{stroke:false,fillOpacity:0,interactive:false}).addTo(map);
   const sh=w=>L.polyline([],{color:"#03050b",opacity:.55,weight:w,lineCap:"round",interactive:false}).addTo(map);
   lay={a:half(),b:half(),sp:PLAYERS.map(()=>sh(6)),so:POSTS.map(()=>sh(3)),
@@ -622,6 +655,22 @@ function showResults(list){
   list.forEach(r=>{const li=document.createElement("li"),b=document.createElement("button");b.type="button";b.textContent=r.display_name;
     b.addEventListener("click",()=>{state.form.tzManual=false;goTo(+r.lat,+r.lon,18);setStatus("Map moved. Put the outline on the court.");ul.hidden=true});li.appendChild(b);ul.appendChild(li)});
 }
+async function remoteSearch(q){
+  if(hasG){
+    try{
+      const body={textQuery:q,maxResultCount:5};
+      if(map){const c=map.getCenter();body.locationBias={circle:{center:{latitude:c.lat,longitude:c.lng},radius:50000}}}
+      const r=await fetch("https://places.googleapis.com/v1/places:searchText",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":GOOGLE_KEY,"X-Goog-FieldMask":"places.displayName,places.formattedAddress,places.location"},body:JSON.stringify(body)});
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      const j=await r.json();
+      return (j.places||[]).filter(p=>p.location).map(p=>({display_name:[p.displayName&&p.displayName.text,p.formattedAddress].filter(Boolean).join(", "),lat:p.location.latitude,lon:p.location.longitude}));
+    }catch(e){if(!SEARCH_ENABLED)throw e}
+  }
+  if(!SEARCH_ENABLED)throw new Error("search off");
+  const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q="+encodeURIComponent(q),{headers:{Accept:"application/json"}});
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  return await r.json();
+}
 async function doSearch(){
   const f=state.form,q=$("f-place").value.trim();if(!f||!q||searching)return;
   f.place=q;showResults([]);
@@ -633,16 +682,14 @@ async function doSearch(){
     if(loc.name&&!f.name){f.name=loc.name;$("f-name").value=loc.name}
     goTo(loc.lat,loc.lon,19);setStatus(loc.label+": "+fmtLL(loc.lat,loc.lon));syncForm(false);render();return;
   }
-  if(!SEARCH_ENABLED){setStatus("The search is off. Paste the coordinates of the court.",true);return}
+  if(!hasG&&!SEARCH_ENABLED){setStatus("The search is off. Paste the coordinates of the court.",true);return}
   const key=q.toLowerCase();let res=searchCache.get(key);
   if(!res){
     searching=true;$("f-search").disabled=true;setStatus("Search in progress.");
     try{
       const wait=1100-(Date.now()-lastSearch);if(wait>0)await new Promise(r=>setTimeout(r,wait));
       lastSearch=Date.now();
-      const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q="+encodeURIComponent(q),{headers:{Accept:"application/json"}});
-      if(!r.ok)throw new Error("HTTP "+r.status);
-      res=await r.json();searchCache.set(key,res);
+      res=await remoteSearch(q);searchCache.set(key,res);
     }catch(e){setStatus("The search did not work. Try again in one minute, or paste the coordinates.",true);return}
     finally{searching=false;$("f-search").disabled=false}
   }
