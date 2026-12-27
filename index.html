@@ -31,7 +31,16 @@ select,input[type=text],input[type=date],input[type=number]{border:1px solid var
 .brand h1{font-size:52px;line-height:.9;font-weight:700;letter-spacing:.02em;text-transform:uppercase}
 .brand h1 span{color:var(--sun);text-shadow:0 0 26px rgba(255,194,51,.55)}
 .brand p{margin:6px 0 0;color:var(--muted)}
-.courtbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.courtbar{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.sel{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sel span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.sel select{max-width:min(44vw,230px);font-weight:400}
+#court-name{font-size:26px;font-weight:600;text-align:center;margin:2px 8px 8px;overflow-wrap:anywhere}
+.alignbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 6px 2px}
+.alignbar label{font-weight:600;font-size:14px}
+.alignbar input[type=range]{flex:1;min-width:150px}
+.alignbar input[type=number]{width:72px}
+.alignbar button{padding:6px 12px}
 .courtbar label{font-weight:600}
 .courtbar select{max-width:min(60vw,280px)}
 .grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
@@ -156,8 +165,9 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
     <p>See which end of the court looks into the sun.</p>
   </div>
   <div class="courtbar">
-    <label for="court">Court</label>
-    <select id="court"></select>
+    <label class="sel"><span>Country</span><select id="nav-country"></select></label>
+    <label class="sel"><span>City</span><select id="nav-city"></select></label>
+    <label class="sel"><span>Court</span><select id="court"></select></label>
     <button type="button" id="btn-edit">Edit</button>
     <button type="button" id="btn-add" class="primary">Add court</button>
   </div>
@@ -167,6 +177,7 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
 
 <main class="grid">
 <figure class="card stagecard" id="stagecard">
+  <h2 id="court-name"></h2>
   <div class="stage" id="stage">
     <div class="disc"></div>
     <div id="map"></div>
@@ -196,6 +207,13 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
       <g id="g-labels"></g>
     </svg>
   </div>
+  <div class="alignbar">
+    <label for="f-bearing">Court alignment</label>
+    <input type="range" class="plain" id="f-bearing" min="0" max="179" step="1" value="0">
+    <input type="number" id="f-bearing-num" min="0" max="179" step="1" value="0" aria-label="Alignment in degrees from north">
+    <span class="muted">°</span>
+    <span id="f-zoomrow" hidden><button type="button" id="f-zout" aria-label="Zoom out">−</button> <button type="button" id="f-zin" aria-label="Zoom in">+</button></span>
+  </div>
   <p class="note" id="stage-note" hidden></p>
   <figcaption>North is up. The ring is the horizon. The yellow line is the path of the sun on this day. Dark lines are the shadows of the players and the corner posts.<span id="attrib" hidden> Imagery: Powered by Esri. Esri, Maxar, Earthstar Geographics, GIS User Community. Search © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Map: Leaflet.</span></figcaption>
 </figure>
@@ -218,18 +236,8 @@ input[type=range].plain::-moz-range-thumb{width:18px;height:18px;border-radius:5
       <ul class="results" id="f-results" hidden></ul>
     </div>
     <div class="field">
-      <label for="f-bearing">Position and alignment</label>
-      <span class="hint" id="f-maphelp">Drag the satellite image until the yellow outline is on the court. Then turn the outline with the slider.</span>
-      <div class="alignnum" id="f-zoomrow">
-        <button type="button" id="f-zout" aria-label="Zoom out">−</button>
-        <button type="button" id="f-zin" aria-label="Zoom in">+</button>
-        <span class="muted">Zoom</span>
-      </div>
-      <input type="range" class="plain" id="f-bearing" min="0" max="179" step="1" value="0">
-      <div class="alignnum">
-        <input type="number" id="f-bearing-num" min="0" max="179" step="1" value="0" aria-label="Alignment in degrees">
-        <span class="muted">degrees from north</span>
-      </div>
+      <span class="lab">Position and alignment</span>
+      <span class="hint" id="f-maphelp">Drag the satellite image until the yellow outline is on the court. Then turn the outline with the slider below the image.</span>
     </div>
     <div class="field">
       <label for="f-tz">Time zone of the court</label>
@@ -417,7 +425,7 @@ function exampleCourt(){
   return {id:"example",name:"Example court, "+c[0],lat:c[2],lon:c[3],tz:c[4],bearing:20,example:true};
 }
 function loadSaved(){try{const s=JSON.parse(localStorage.getItem(LS_KEY));if(s&&Array.isArray(s.courts)&&s.courts.length)return s}catch(e){}return null}
-function save(){try{localStorage.setItem(LS_KEY,JSON.stringify({courts:state.courts,activeId:state.activeId}))}catch(e){}}
+function save(){try{localStorage.setItem(LS_KEY,JSON.stringify({courts:state.courts,activeId:state.activeId,nav:state.nav}))}catch(e){}}
 const activeCourt=()=>state.courts.find(c=>c.id===state.activeId)||state.courts[0];
 function shownCourt(){
   const f=state.form;
@@ -565,7 +573,9 @@ function render(){
   $("sundot").style.top=((44-Math.max(cur.alt,0)/day.scale*40)/50*$("curve").clientHeight-11)+"px";
 
   $("example-note").hidden=!(activeCourt().example&&!state.form);
-  $("btn-edit").hidden=!!activeCourt().example||String(state.activeId).startsWith("d:");
+  $("btn-edit").hidden=!!activeCourt().example;
+  $("court-name").textContent=state.form?(state.form.name||"New court"):c.name;
+  $("f-bearing").value=c.bearing;$("f-bearing-num").value=c.bearing;$("f-zoomrow").hidden=!(map&&state.form);
 }
 function renderDay(c,day,ends){
   let pts="",hours="";
@@ -601,10 +611,14 @@ function renderDay(c,day,ends){
   $("s-worst").textContent=top(runs(hi),2).map(r=>{let a=0,b=0;r.cells.forEach(x=>{a=Math.max(a,x.s[0]);b=Math.max(b,x.s[1])});return span(r)+" for the "+C8[ends[a>=b?0:1].idx]+" end"}).join(" and ")+" ("+LEVELS[hi].toLowerCase()+")";
 }
 function renderCourtSelect(){
-  const opt=c=>'<option value="'+esc(c.id)+'"'+(c.id===state.activeId?" selected":"")+">"+esc(c.name)+"</option>";
-  let s='<optgroup label="My courts">'+state.courts.map(opt).join("")+"</optgroup>";
-  DIR_AREAS.forEach(a=>{const l=directory.filter(c=>c.city===a.city);if(l.length)s+='<optgroup label="'+a.city+" clubs ("+l.length+')">'+l.map(opt).join("")+"</optgroup>"});
-  $("court").innerHTML=s;
+  const o=(v,t,sel)=>'<option value="'+esc(v)+'"'+(sel?" selected":"")+">"+esc(t)+"</option>",nav=state.nav,own=!nav.country;
+  $("nav-country").innerHTML=o("","My courts",own)+[...new Set(DIR_AREAS.map(a=>a.country))].map(c=>o(c,c,nav.country===c)).join("");
+  $("nav-city").innerHTML=own?o("","–",true):DIR_AREAS.filter(a=>a.country===nav.country).map(a=>o(a.city,a.city,nav.city===a.city)).join("");
+  $("nav-city").disabled=own;
+  if(own){$("court").innerHTML=state.courts.map(c=>o(c.id,c.name,c.id===state.activeId)).join("");return}
+  const list=dirCache[nav.city],cur=state.form?state.form.src:activeCourt().src;
+  $("court").innerHTML=!list?o("",dirFail[nav.city]?"List did not load":"List loads…",true)
+    :o("","Select a club ("+list.length+")",!list.some(d=>d.id===cur))+list.map(d=>o(d.id,(state.courts.some(c=>c.src===d.id)?"✓ ":"")+d.name,d.id===cur)).join("");
 }
 
 /* ---------- play the day ---------- */
@@ -619,53 +633,54 @@ function togglePlay(){
   playing={raf:requestAnimationFrame(step)};
 }
 
-/* ---------- club list from Google Places: padel clubs in the areas below ---------- */
-const DIR_KEY="padel-sun-dir-v2";
-const DIR_AREAS=[{city:"Barcelona",tz:"Europe/Madrid",box:[41.26,1.95,41.56,2.35]},{city:"Berlin",tz:"Europe/Berlin",box:[52.33,13.08,52.68,13.77]}];
-let directory=[];
+/* ---------- club lists from Google Places, one list for each city, loaded when the city is selected ---------- */
+const DIR_AREAS=[
+  {country:"Germany",city:"Berlin",tz:"Europe/Berlin",box:[52.33,13.08,52.68,13.77]},
+  {country:"Spain",city:"Barcelona",tz:"Europe/Madrid",box:[41.26,1.95,41.56,2.35]}
+];
+const dirCache={},dirFail={},dirBusy={};
 function dirStatus(t){const n=$("dir-status");n.textContent=t;n.hidden=!t}
-function dirDone(){
+function dirReady(city){
+  dirStatus(dirCache[city].length+" padel clubs in "+city+". Select a club to put the outline on its court. A check mark shows a club with a saved court. Club data: Google Maps.");
   renderCourtSelect();
-  if(directory.length)dirStatus("The court list contains "+directory.length+" padel clubs in Barcelona and Berlin. Select a club to put the outline on its court. Club data: Google Maps.");
 }
 async function placesPage(body){
   const r=await fetch("https://places.googleapis.com/v1/places:searchText",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":GOOGLE_KEY,"X-Goog-FieldMask":"places.id,places.displayName,places.location,places.types,nextPageToken"},body:JSON.stringify(body)});
   if(!r.ok)throw new Error("HTTP "+r.status);
   return await r.json();
 }
-async function loadDirectory(){
-  try{localStorage.removeItem("padel-sun-dir-v1")}catch(e){}
-  if(!hasG)return;
-  let fresh=false;
-  try{const c=JSON.parse(localStorage.getItem(DIR_KEY));fresh=!!c&&Array.isArray(c.courts)&&c.courts.length>0&&Date.now()-c.t<30*864e5}catch(e){}
-  dirDone();
-  if(fresh)return;
-  if(!directory.length)dirStatus("The club list for Barcelona and Berlin loads.");
+async function loadCity(city){
+  const a=DIR_AREAS.find(x=>x.city===city);if(!a||dirBusy[city])return;
+  if(dirCache[city]){dirReady(city);return}
+  const key="padel-sun-dir-v3:"+city;
+  try{const c=JSON.parse(localStorage.getItem(key));if(c&&Array.isArray(c.courts)&&c.courts.length&&Date.now()-c.t<30*864e5){dirCache[city]=c.courts;dirReady(city);return}}catch(e){}
+  if(!hasG){dirFail[city]=1;dirStatus("The club list needs the Google key.");renderCourtSelect();return}
+  dirBusy[city]=1;dirFail[city]=0;dirStatus("The club list for "+city+" loads.");renderCourtSelect();
   const seen={},list=[];
   try{
-    for(const a of DIR_AREAS){
-      const [s,w,n,e]=a.box,ml=(s+n)/2,mo=(w+e)/2;
-      for(const b of [[s,w,ml,mo],[s,mo,ml,e],[ml,w,n,mo],[ml,mo,n,e]]){
-        const body={textQuery:"padel",pageSize:20,locationRestriction:{rectangle:{low:{latitude:b[0],longitude:b[1]},high:{latitude:b[2],longitude:b[3]}}}};
-        for(let page=0;page<3;page++){
-          const j=await placesPage(body),ps=j.places||[];
-          ps.forEach(p=>{
-            if(!p.location||seen[p.id]||(p.types||[]).some(t=>/store|shop/.test(t)))return;seen[p.id]=1;
-            list.push({id:"g:"+p.id,city:a.city,tz:a.tz,lat:p.location.latitude,lon:p.location.longitude,name:((p.displayName&&p.displayName.text)||"Padel club").slice(0,60)});
-          });
-          if(!j.nextPageToken||ps.length<20)break;
-          body.pageToken=j.nextPageToken;
-        }
+    const [s,w,n,e]=a.box,ml=(s+n)/2,mo=(w+e)/2;
+    for(const b of [[s,w,ml,mo],[s,mo,ml,e],[ml,w,n,mo],[ml,mo,n,e]]){
+      const body={textQuery:"padel",pageSize:20,locationRestriction:{rectangle:{low:{latitude:b[0],longitude:b[1]},high:{latitude:b[2],longitude:b[3]}}}};
+      for(let page=0;page<3;page++){
+        const j=await placesPage(body),ps=j.places||[];
+        ps.forEach(p=>{
+          if(!p.location||seen[p.id]||(p.types||[]).some(t=>/store|shop/.test(t)))return;seen[p.id]=1;
+          list.push({id:"g:"+p.id,city:a.city,tz:a.tz,lat:p.location.latitude,lon:p.location.longitude,name:((p.displayName&&p.displayName.text)||"Padel club").slice(0,60)});
+        });
+        if(!j.nextPageToken||ps.length<20)break;
+        body.pageToken=j.nextPageToken;
       }
     }
-  }catch(e){if(!list.length){if(!directory.length)dirStatus("The club list did not load. Make sure that the Google key permits Places API (New).");return}}
-  directory=list.sort((p,q)=>p.name.localeCompare(q.name));
-  try{localStorage.setItem(DIR_KEY,JSON.stringify({t:Date.now(),courts:directory}))}catch(e){}
-  dirDone();
+  }catch(e){}
+  dirBusy[city]=0;
+  if(!list.length){dirFail[city]=1;dirStatus("The club list for "+city+" did not load. Make sure that the Google key permits Places API (New).");renderCourtSelect();return}
+  dirCache[city]=list.sort((p,q)=>p.name.localeCompare(q.name));
+  try{localStorage.setItem(key,JSON.stringify({t:Date.now(),courts:dirCache[city]}))}catch(e){}
+  if(state.nav.city===city)dirReady(city);
 }
 function openFromDirectory(d){
   stopPlay();
-  state.form={mode:"add",id:null,name:d.name,place:"",lat:d.lat,lon:d.lon,tz:d.tz,tzManual:false,bearing:activeCourt().bearing,status:"Drag the image until the yellow outline is on a court. Then turn the outline and save.",err:false,confirm:false};
+  state.form={mode:"add",id:null,src:d.id,name:d.name,place:"",lat:d.lat,lon:d.lon,tz:d.tz,tzManual:false,bearing:activeCourt().bearing,status:"Drag the image until the yellow outline is on a court. Then turn the outline and save.",err:false,confirm:false};
   syncForm(true);showResults([]);setInteractive(true);
   if(map){map.invalidateSize();map.setView([d.lat,d.lon],18.5,{animate:false})}
   renderCourtSelect();render();
@@ -772,19 +787,22 @@ function syncForm(all){
   if(all){$("f-name").value=f.name;$("f-place").value=f.place;setStatus(f.status,f.err)}
   if(![...$("f-tz").options].some(o=>o.value===f.tz))$("f-tz").add(new Option(f.tz,f.tz));
   $("f-tz").value=f.tz;
-  $("f-bearing").value=f.bearing;$("f-bearing-num").value=f.bearing;
-  $("f-maphelp").hidden=!map;$("f-zoomrow").hidden=!map;
+  $("f-maphelp").hidden=!map;
   const edit=f.mode==="edit";
   $("f-code-wrap").hidden=!edit;if(edit)$("f-code").value=courtLink(f);
   $("f-copy").hidden=!edit;$("f-delete").hidden=!edit;
   $("f-delete").textContent=f.confirm?"Confirm: delete this court":"Delete";
 }
-function setBearing(v){v=Math.round(+v);if(!isFinite(v))return;state.form.bearing=Math.min(179,Math.max(0,v));syncForm(false);render()}
+function setBearing(v){
+  v=Math.round(+v);if(!isFinite(v))return;v=Math.min(179,Math.max(0,v));
+  if(state.form){state.form.bearing=v;syncForm(false)}else{activeCourt().bearing=v;save()}
+  render();
+}
 function submitForm(ev){
   ev.preventDefault();
   const f=state.form;if(!f)return;
   f.name=$("f-name").value.trim();
-  const data={name:f.name||"My court",lat:+f.lat.toFixed(6),lon:+f.lon.toFixed(6),tz:f.tz,bearing:f.bearing};
+  const data={name:f.name||"My court",lat:+f.lat.toFixed(6),lon:+f.lon.toFixed(6),tz:f.tz,bearing:f.bearing};if(f.src)data.src=f.src;
   if(f.mode==="edit")Object.assign(state.courts.find(c=>c.id===f.id),data);
   else{const id="c"+Date.now().toString(36);state.courts=state.courts.filter(c=>!c.example);state.courts.push(Object.assign({id},data));state.activeId=id}
   save();endForm();
@@ -812,10 +830,10 @@ function importFromLink(){
 /* ---------- start ---------- */
 function start(){
   const saved=loadSaved();
-  state={courts:null,activeId:null,date:null,min:null,form:null};
-  if(saved){state.courts=saved.courts;state.activeId=saved.activeId}
+  state={courts:null,activeId:null,date:null,min:null,form:null,nav:{country:"",city:""}};
+  if(saved){state.courts=saved.courts;state.activeId=saved.activeId;
+    if(saved.nav&&DIR_AREAS.some(a=>a.country===saved.nav.country&&a.city===saved.nav.city))state.nav={country:saved.nav.country,city:saved.nav.city}}
   else{state.courts=[exampleCourt()];state.activeId="example"}
-  try{const c=JSON.parse(localStorage.getItem(DIR_KEY));if(c&&Array.isArray(c.courts))directory=c.courts}catch(e){}
   importFromLink();
   if(!state.courts.some(c=>c.id===state.activeId))state.activeId=state.courts[0].id;
   const n=nowIn(activeCourt().tz),day=dayOf(activeCourt(),n.date);
@@ -825,7 +843,7 @@ function start(){
   if(!zones.length)zones=[...new Set(CITIES.map(c=>c[4]).concat(browserTz))].sort();
   $("f-tz").innerHTML=zones.map(z=>'<option value="'+esc(z)+'">'+esc(z.replace(/_/g," "))+"</option>").join("");
   $("axis").innerHTML=[6,9,12,15,18,21].map(h=>'<span style="left:'+((h*60-T0)/(T1-T0)*100)+'%">'+pad(h)+":00</span>").join("");
-  initMap();renderCourtSelect();syncForm(true);render();loadDirectory();
+  initMap();renderCourtSelect();syncForm(true);render();if(state.nav.city)loadCity(state.nav.city);
 
   const setMin=m=>{stopPlay();state.min=clampMin(m);render()};
   $("time").addEventListener("input",e=>setMin(+e.target.value));
@@ -834,14 +852,29 @@ function start(){
   $("t-now").addEventListener("click",()=>{const n=nowIn(shownCourt().tz);state.date=n.date;setMin(n.min)});
   $("t-play").addEventListener("click",togglePlay);
   $("date").addEventListener("change",e=>{stopPlay();if(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)){state.date=e.target.value;render()}else e.target.value=state.date});
+  $("nav-country").addEventListener("change",e=>{
+    const first=DIR_AREAS.find(a=>a.country===e.target.value);
+    state.nav={country:e.target.value,city:first?first.city:""};save();
+    if(state.form)endForm();else renderCourtSelect();
+    if(first)loadCity(first.city);else dirStatus("");
+  });
+  $("nav-city").addEventListener("change",e=>{state.nav.city=e.target.value;save();if(state.form)endForm();else renderCourtSelect();loadCity(e.target.value)});
   $("court").addEventListener("change",e=>{
-    stopPlay();const d=directory.find(c=>c.id===e.target.value);
-    if(d){openFromDirectory(d);return}
-    state.activeId=e.target.value;save();if(state.form)endForm();else render()});
+    stopPlay();const v=e.target.value;
+    if(state.nav.country){
+      const d=(dirCache[state.nav.city]||[]).find(c=>c.id===v);if(!d)return;
+      const own=state.courts.find(c=>c.src===d.id);
+      if(!own){openFromDirectory(d);return}
+      state.activeId=own.id;save();if(state.form)endForm();else{renderCourtSelect();render()}
+      return;
+    }
+    state.activeId=v;save();if(state.form)endForm();else render();
+  });
+  try{["padel-sun-dir-v1","padel-sun-dir-v2"].forEach(k=>localStorage.removeItem(k))}catch(e){}
   $("btn-add").addEventListener("click",()=>openForm("add"));
   $("btn-edit").addEventListener("click",()=>openForm("edit"));
   $("f-cancel").addEventListener("click",endForm);
-  $("f-name").addEventListener("input",e=>{state.form.name=e.target.value;if(state.form.mode==="edit")$("f-code").value=courtLink(state.form)});
+  $("f-name").addEventListener("input",e=>{state.form.name=e.target.value;$("court-name").textContent=e.target.value||"New court";if(state.form.mode==="edit")$("f-code").value=courtLink(state.form)});
   $("f-search").addEventListener("click",doSearch);
   $("f-place").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();doSearch()}});
   $("f-zin").addEventListener("click",()=>map&&map.zoomIn(1));
